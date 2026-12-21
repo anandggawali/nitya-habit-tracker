@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0F766E" />
+  <meta name="description" content="Nitya — Calm, secure, multilingual Habit Tracker supporting health routines, medicines, dual-stage reminders, and mentor oversight." />
+  <title>Nitya — Calm Habit & Health Companion</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%230F766E'/%3E%3Cpath d='M32 14C22 22 18 32 18 40a14 14 0 0 0 28 0c0-8-4-18-14-26Z' fill='%23CCFBF1' fill-opacity='.95'/%3E%3Cpath d='M26 39l4 4 8-9' stroke='%230F766E' stroke-width='4' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/tokens.css" />
+  <link rel="stylesheet" href="./css/layout.css" />
+  <link rel="stylesheet" href="./css/components.css" />
+</head>
+<body>
+  <canvas id="confetti-canvas" aria-hidden="true"></canvas>
+  <div id="app" class="app-loading">
+    <div class="splash">
+      <div class="splash-logo">
+        <svg viewBox="0 0 64 64" width="48" height="48" fill="none">
+          <rect width="64" height="64" rx="18" fill="currentColor" opacity="0.14"/>
+          <path d="M32 13C21 22 17 32 17 40a15 15 0 0 0 30 0c0-8-4-18-15-27Z" fill="currentColor"/>
+          <path d="M25.5 39.5l4.2 4.2 8.8-9.5" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div class="splash-name">Nitya</div>
+    </div>
+  </div>
+  <div id="modal-root"></div>
+  <div id="shade-root"></div>
+  <div id="toast-root" aria-live="polite"></div>
+  <script src="./js/static-flag.js"></script>
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

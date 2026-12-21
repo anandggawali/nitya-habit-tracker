@@ -1,0 +1,17 @@
+{
+  "name": "nitya-habit-tracker",
+  "version": "1.0.0",
+  "description": "Nitya — Secure, multilingual (EN/HI/MR) Habit, Health Routine & Mentor Oversight Application",
+  "private": true,
+  "type": "module",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "seed": "node server/seed.js --force",
+    "build:pages": "node scripts/build-pages.mjs",
+    "test": "node server/test_smoke.js"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  }
+}
