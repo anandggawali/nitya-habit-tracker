@@ -311,6 +311,11 @@
 @media (max-width: 540px) {
   .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .grid-3 { grid-template-columns: 1fr; }
+  .topbar { gap: 8px; padding: 0 10px; }
+  .topbar-mobile-brand span { display: none; }
+  .topbar-actions { gap: 4px; }
+  .topbar .lang-pill { padding: 3px 7px; font-size: 11px; min-height: 26px; }
+  .topbar .icon-btn { width: 34px; height: 34px; }
 }
 
 /* Print layout for automated mentor reports */

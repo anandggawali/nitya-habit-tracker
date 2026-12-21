@@ -2,7 +2,7 @@
 // Actions: "Done", "Not Done", "Snooze 10m", "Skip"
 // Works both with the full Node.js backend AND in static GitHub Pages HTTPS demo mode!
 
-const CACHE_NAME = 'nitya-shell-v2';
+const CACHE_NAME = 'nitya-shell-v3';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();

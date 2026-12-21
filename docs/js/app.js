@@ -164,7 +164,7 @@ function renderShell(mainHtml) {
               <div class="user-mini-name">${escapeHtml(state.user.name)}</div>
               <div class="user-mini-email">${escapeHtml(state.user.email)}</div>
             </div>
-            <button class="icon-btn" id="btn-logout" title="${escapeHtml(t('nav.sign_out'))}">${icon('logout', 17)}</button>
+            <button class="icon-btn" data-logout="1" title="${escapeHtml(t('nav.sign_out'))}" aria-label="${escapeHtml(t('nav.sign_out'))}">${icon('logout', 17)}</button>
           </div>
         </div>
       </aside>
@@ -191,6 +191,9 @@ function renderShell(mainHtml) {
               ${icon('bell', 20)}
               ${count > 0 ? `<span class="dot-badge">${count}</span>` : ''}
             </button>
+            <button class="icon-btn" data-logout="1" title="${escapeHtml(t('nav.sign_out'))}" aria-label="${escapeHtml(t('nav.sign_out'))}">
+              ${icon('logout', 19)}
+            </button>
           </div>
         </header>
 
@@ -205,7 +208,7 @@ function renderShell(mainHtml) {
       </button>
 
       <nav class="bottom-nav">
-        ${navItems.slice(0, 5).map((n) => `
+        ${[navItems[0], navItems[1], navItems[3], navItems[4], navItems[5]].map((n) => `
           <button class="bottom-nav-btn ${state.route === n.id ? 'active' : ''}" data-nav="${n.id}">
             ${icon(n.icon, 20)}
             <span>${escapeHtml(n.label.split(' ')[0])}</span>
@@ -614,16 +617,18 @@ function bindGlobalEvents() {
     btn.addEventListener('click', () => handleNotifAction(btn.dataset.notifId, btn.dataset.notifAction))
   );
 
-  // Logout
-  document.getElementById('btn-logout')?.addEventListener('click', async () => {
-    await api('/api/auth/logout', { method: 'POST' }).catch(() => {});
-    state.user = null;
-    closeShade();
-    closeModal();
-    authMode = 'login';
-    authFeedback = {};
-    render();
-  });
+  // Logout (works from sidebar, top bar on mobile/desktop, and settings)
+  appEl.querySelectorAll('[data-logout]').forEach((btn) =>
+    btn.addEventListener('click', async () => {
+      await api('/api/auth/logout', { method: 'POST' }).catch(() => {});
+      state.user = null;
+      closeShade();
+      closeModal();
+      authMode = 'login';
+      authFeedback = {};
+      render();
+    })
+  );
 
   // Dashboard quick-check logging
   appEl.querySelectorAll('[data-log-habit]').forEach((btn) =>

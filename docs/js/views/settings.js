@@ -12,6 +12,9 @@ export function renderSettingsView(user, sessions = [], currentTheme = 'light') 
         <h2>${escapeHtml(t('settings.title'))}</h2>
         <p>${escapeHtml(user.email)}</p>
       </div>
+      <button type="button" class="btn btn-secondary" data-logout="1">
+        ${icon('logout', 16)} ${escapeHtml(t('nav.sign_out'))}
+      </button>
     </div>
 
     <div class="grid-2">
