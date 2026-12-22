@@ -1,4 +1,4 @@
-# Nitya — Calm Habit & Health Companion
+# NityaM — Calm Habit & Health Companion
 
 A complete, secure, and multilingual (**English**, **Hindi / हिन्दी**, **Marathi / मराठी**) Habit Tracker application supporting flexible routines, medicines & health/diet plans, dual-stage interactive notifications, mentor/caregiver reporting, visual analytics, and privacy-first encryption.
 
@@ -25,8 +25,8 @@ npm start
 Open **http://127.0.0.1:3456** in your browser.
 
 ### Demo Accounts (pre-seeded with 60 days of vibrant data)
-- **Patient / User Demo:** `aarav@nitya.app` / `Nitya@1234` (Invite code: `NT-AARV-7K2`)
-- **Mentor / Caregiver Demo:** `meera@nitya.app` / `Mentor@1234`
+- **Patient / User Demo:** `aarav@nitya.app` / PIN `123456` (Invite code: `NT-AARV-7K2`)
+- **Mentor / Caregiver Demo:** `meera@nitya.app` / PIN `654321`
 
 ### Useful Commands
 - `npm test` — Run end-to-end API, crypto, i18n, notification, and security smoke tests against the running server.

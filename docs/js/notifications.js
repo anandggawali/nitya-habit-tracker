@@ -167,10 +167,10 @@ export function downloadAlarmCalendar(habits = []) {
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Nitya Habit Tracker//Exact Phone Alarms//EN',
+    'PRODID:-//NityaM Habit Tracker//Exact Phone Alarms//EN',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
-    'X-WR-CALNAME:Nitya Habit & Medicine Alarms'
+    'X-WR-CALNAME:NityaM Habit & Medicine Alarms'
   ];
 
   for (const h of habits) {
@@ -194,7 +194,7 @@ export function downloadAlarmCalendar(habits = []) {
       const endH = hh + Math.floor(endMin / 60);
       const dtEnd = `${ymd}T${pad(endH % 24)}${pad(endMin % 60)}00`;
       const safeTitle = String(h.title || 'Habit').replace(/[,;\\]/g, ' ');
-      const safeDesc = String(h.notes || 'Nitya scheduled reminder').replace(/\r?\n/g, ' ').replace(/[,;\\]/g, ' ');
+      const safeDesc = String(h.notes || 'NityaM scheduled reminder').replace(/\r?\n/g, ' ').replace(/[,;\\]/g, ' ');
 
       lines.push(
         'BEGIN:VEVENT',

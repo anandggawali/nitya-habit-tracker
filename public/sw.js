@@ -1,7 +1,7 @@
 // Service Worker supporting PWA caching, Web Push (closed-app mobile alerts),
 // and interactive Notification Shade actions: Done, Not Done, Snooze 10m, Skip.
 
-const CACHE_NAME = 'nitya-shell-v6';
+const CACHE_NAME = 'nitya-shell-v7';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -29,9 +29,9 @@ self.addEventListener('fetch', (event) => {
   );
 });
 
-// Background Web Push handler — wakes the phone even when Nitya is closed!
+// Background Web Push handler — wakes the phone even when NityaM is closed!
 self.addEventListener('push', (event) => {
-  let payload = { title: 'Nitya Reminder', body: 'You have a scheduled habit check-in.' };
+  let payload = { title: 'NityaM Reminder', body: 'You have a scheduled habit check-in.' };
   try {
     if (event.data) payload = { ...payload, ...event.data.json() };
   } catch {

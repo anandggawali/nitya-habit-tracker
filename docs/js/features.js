@@ -129,8 +129,8 @@ export async function enrollBiometricLock(user) {
     const cred = await navigator.credentials.create({
       publicKey: {
         challenge,
-        rp: { name: 'Nitya Habit Tracker' },
-        user: { id: userIdBytes, name: user.email || 'user@nitya.app', displayName: user.name || 'Nitya User' },
+        rp: { name: 'NityaM Habit Tracker' },
+        user: { id: userIdBytes, name: user.email || 'user@nitya.app', displayName: user.name || 'NityaM User' },
         pubKeyCredParams: [{ alg: -7, type: 'public-key' }, { alg: -257, type: 'public-key' }],
         authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'preferred' },
         timeout: 45000

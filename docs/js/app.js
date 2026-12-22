@@ -762,7 +762,7 @@ function showAppLock() {
     }
   });
   document.getElementById('btn-bio-pin-fallback')?.addEventListener('click', async () => {
-    const entered = prompt('Enter your 6-digit PIN to unlock Nitya:');
+    const entered = prompt('Enter your 6-digit PIN to unlock NityaM:');
     if (entered && /^\d{6}$/.test(entered.trim())) {
       try {
         await api('/api/auth/login', { method: 'POST', body: { email: state.user.email, pin: entered.trim() } });
