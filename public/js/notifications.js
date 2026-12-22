@@ -258,6 +258,89 @@ export async function requestBrowserNotifications() {
   return Notification.requestPermission();
 }
 
+export function isNativeAndroidApk() {
+  try {
+    return Boolean(window.NityaNative && window.NityaNative.isNativeApk && window.NityaNative.isNativeApk());
+  } catch {
+    return false;
+  }
+}
+
+// Sync every active habit's Pre-Task & Post-Task alarms straight into native Android AlarmManager
+// so notifications ring at the exact minute EVEN WHEN NityaM IS COMPLETELY CLOSED OR OFFLINE!
+export function syncNativeAlarms(habits = []) {
+  if (!isNativeAndroidApk()) return false;
+  try {
+    const alarms = [];
+    for (const h of habits) {
+      if (h.status === 'paused' || h.reminderEnabled === false) continue;
+      const preMin = Math.max(0, Math.min(15, Number(h.preReminderMin ?? 10)));
+      const postMin = Math.max(10, Math.min(15, Number(h.postFollowupMin ?? 15)));
+      const times = h.timesOfDay?.length ? h.timesOfDay : ['08:00'];
+      for (const tm of times) {
+        const [hour, minute] = String(tm).split(':').map(Number);
+        alarms.push({
+          id: `${h.id}_${tm}_pre`,
+          habitId: h.id,
+          stage: 'pre',
+          title: h.category === 'medicine' ? 'Upcoming Medicine' : 'Upcoming Habit',
+          body: `${h.title} — ${preMin === 0 ? 'scheduled now' : `in ${preMin} min`} (${tm})`,
+          scheduledTime: tm,
+          hour,
+          minute,
+          offsetMin: -preMin,
+          frequency: h.frequency || 'daily',
+          daysOfWeek: h.daysOfWeek || [0, 1, 2, 3, 4, 5, 6],
+          dayOfMonth: Number(h.dayOfMonth || 1),
+          isCritical: Boolean(h.isCritical)
+        });
+        alarms.push({
+          id: `${h.id}_${tm}_post`,
+          habitId: h.id,
+          stage: 'post',
+          title: h.category === 'medicine' ? 'Medicine Check-In' : 'Did you complete this?',
+          body: `Have you completed "${h.title}" scheduled at ${tm}?`,
+          scheduledTime: tm,
+          hour,
+          minute,
+          offsetMin: postMin,
+          frequency: h.frequency || 'daily',
+          daysOfWeek: h.daysOfWeek || [0, 1, 2, 3, 4, 5, 6],
+          dayOfMonth: Number(h.dayOfMonth || 1),
+          isCritical: Boolean(h.isCritical)
+        });
+      }
+    }
+    window.NityaNative.syncAlarms(JSON.stringify(alarms));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function drainNativePendingActions() {
+  if (!isNativeAndroidApk()) return [];
+  try {
+    const raw = window.NityaNative.popPendingActions();
+    const list = JSON.parse(raw || '[]');
+    return Array.isArray(list) ? list : [];
+  } catch {
+    return [];
+  }
+}
+
+export function scheduleNativeTestAlarm(delaySeconds = 10, habit = null) {
+  if (!isNativeAndroidApk()) return false;
+  try {
+    const title = habit ? `Test: ${habit.category === 'medicine' ? 'Medicine Alert' : 'Habit Reminder'}` : 'NityaM Native Alarm Test';
+    const body = habit ? `${habit.title} — background alarm works even when NityaM is closed!` : 'Background alarm works even when NityaM is completely closed!';
+    window.NityaNative.scheduleTestAlarm(delaySeconds, title, body, habit?.id || '');
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 // Show native OS / mobile notification with interactive Done / Not Done / Snooze action buttons
 export async function showOsNotification(notif) {
   playRingChime();

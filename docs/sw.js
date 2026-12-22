@@ -1,7 +1,7 @@
 // Service Worker supporting PWA caching, Web Push (closed-app mobile alerts),
 // and interactive Notification Shade actions: Done, Not Done, Snooze 10m, Skip.
 
-const CACHE_NAME = 'nitya-shell-v7';
+const CACHE_NAME = 'nitya-shell-v8';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();

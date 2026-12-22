@@ -45,10 +45,13 @@ jobs:
       - name: Publish GitHub Release with APK
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.1.0-android
-          name: NityaM Android APK (v2.1.0)
+          tag_name: v2.2.0-android
+          name: NityaM Android APK (v2.2.0 — Background Alarms!)
           body: |
-            Installable Android APK for **NityaM — Calm Habit & Health Companion**.
+            Installable Android APK for **NityaM — Calm Habit & Health Companion** (v2.2.0).
+            - **NEW:** Native Android `AlarmManager` + `BroadcastReceiver` + `BootReceiver`!
+            - Notifications now **ring directly on your phone at exact scheduled times even when NityaM is completely closed, swiped away, offline, or after a reboot**.
+            - Direct **✓ Done / ✕ Not Done / ⏱ Snooze 10m** actions right in the Android notification shade without opening the app.
             - Download `nitya-habit-tracker.apk` on your Android phone.
             - Tap to install (allow "Install unknown apps" if prompted).
             - Always loads the latest live HTTPS build with 6-digit PIN, notifications, voice input, and `.ics` calendar alarms.

@@ -1,6 +1,6 @@
 import { escapeHtml, icon } from '../icons.js';
 import { getLang, t } from '../i18n.js';
-import { getNotificationPermission, buildTodayAlarmPlan, formatCountdown } from '../notifications.js';
+import { getNotificationPermission, buildTodayAlarmPlan, formatCountdown, isNativeAndroidApk } from '../notifications.js';
 
 export function renderHabitModal(habit = null, goals = [], allHabits = []) {
   const isEdit = Boolean(habit);
@@ -255,6 +255,8 @@ export function renderOnboardingModal() {
 
 export function renderNotificationShade(notifications = [], schedule = []) {
   const perm = getNotificationPermission();
+  const isNative = isNativeAndroidApk();
+  const canExact = isNative ? (window.NityaNative?.canScheduleExactAlarms ? window.NityaNative.canScheduleExactAlarms() : true) : true;
   // ONLY show currently ringing/delivered alerts — NEVER flood future or past ones!
   const ringing = notifications.filter((n) => n.status === 'delivered');
   const now = Date.now();
@@ -271,6 +273,13 @@ export function renderNotificationShade(notifications = [], schedule = []) {
           </div>
           <button class="icon-btn" data-close-shade="1">${icon('x', 20)}</button>
         </div>
+
+        ${isNative ? `
+          <div class="alert-box alert-success" style="font-size:12px;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+            <span>✓ Native Android AlarmManager active — rings even when NityaM is closed &amp; offline!</span>
+            ${!canExact ? `<button class="btn btn-primary btn-sm" id="btn-open-exact-settings" style="min-height:28px;font-size:11px">Allow Exact Alarms</button>` : ''}
+          </div>
+        ` : ''}
 
         ${nextAlarm ? `
           <div class="next-ring-card">

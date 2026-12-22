@@ -5,10 +5,14 @@ import { applyTheme, state } from './store.js';
 import { launchConfetti } from './confetti.js';
 import {
   downloadAlarmCalendar,
+  drainNativePendingActions,
+  isNativeAndroidApk,
   registerServiceWorker,
   requestBrowserNotifications,
+  scheduleNativeTestAlarm,
   showOsNotification,
   startExactTimeAlarmLoop,
+  syncNativeAlarms,
   unlockAudio
 } from './notifications.js';
 import { renderAuthView } from './views/auth.js';
@@ -103,6 +107,13 @@ function openShade() {
 }
 
 async function refreshDashboard() {
+  // Drain any Done / Not Done actions tapped directly in the native Android shade while app was closed!
+  const pendingNative = drainNativePendingActions();
+  for (const act of pendingNative) {
+    try {
+      await api('/api/logs', { method: 'POST', body: act });
+    } catch {}
+  }
   const data = await api('/api/dashboard');
   state.user = data.user;
   state.dashboard = data;
@@ -110,6 +121,8 @@ async function refreshDashboard() {
   state.goals = data.goals || [];
   state.analytics = data.analytics;
   state.notifications = data.notifications || [];
+  // Keep native Android AlarmManager synced with latest habit schedules!
+  syncNativeAlarms(state.habits);
 }
 
 async function loadRouteData(route) {
@@ -591,6 +604,7 @@ function bindHabitModal(habit = null) {
       closeModal();
       showToast(t('settings.saved'));
       await loadRouteData(state.route);
+      syncNativeAlarms(state.habits);
       render();
     } catch (err) {
       showToast(err.message, 'x');
@@ -628,6 +642,7 @@ function bindGoalModal() {
       closeModal();
       showToast(t('settings.saved'));
       await loadRouteData(state.route);
+      syncNativeAlarms(state.habits);
       render();
     } catch (err) {
       showToast(err.message, 'x');
@@ -688,6 +703,11 @@ function bindShadeEvents() {
   );
   document.getElementById('btn-test-ring-10s')?.addEventListener('click', async () => {
     unlockAudio();
+    const sampleHabit = (state.habits || []).find((h) => h.isCritical) || (state.habits || [])[0] || null;
+    if (isNativeAndroidApk() && scheduleNativeTestAlarm(10, sampleHabit)) {
+      showToast('Scheduled in Android AlarmManager — close/minimize NityaM! It will ring in 10s.', 'bell');
+      return;
+    }
     if (Notification?.permission === 'default') {
       await requestBrowserNotifications().catch(() => {});
     }
@@ -695,6 +715,9 @@ function bindShadeEvents() {
     setTimeout(() => {
       simulateDualStageNotification('pre');
     }, 10_000);
+  });
+  document.getElementById('btn-open-exact-settings')?.addEventListener('click', () => {
+    try { window.NityaNative?.openExactAlarmSettings(); } catch {}
   });
   shadeRoot.querySelectorAll('[data-speak-text]').forEach((btn) =>
     btn.addEventListener('click', () => speakReminder(btn.dataset.speakText))
@@ -1007,6 +1030,7 @@ function bindGlobalEvents() {
         body: { status: btn.dataset.nextStatus }
       });
       await loadRouteData('habits');
+      syncNativeAlarms(state.habits);
       render();
     })
   );
@@ -1015,6 +1039,7 @@ function bindGlobalEvents() {
       if (!confirm(t('habits.confirm_delete'))) return;
       await api(`/api/habits/${encodeURIComponent(btn.dataset.deleteHabit)}`, { method: 'DELETE' });
       await loadRouteData('habits');
+      syncNativeAlarms(state.habits);
       render();
     })
   );
