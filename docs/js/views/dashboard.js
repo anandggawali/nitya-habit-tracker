@@ -1,6 +1,7 @@
 import { categoryIcon, escapeHtml, icon } from '../icons.js';
 import { t } from '../i18n.js';
 import { renderProgressRing } from '../charts.js';
+import { getNextScheduledAlarm, formatCountdown } from '../notifications.js';
 
 function greetingKey() {
   const hr = new Date().getHours();
@@ -20,6 +21,7 @@ export function renderDashboardView(data) {
     : 'sparkle';
 
   const deliveredNotifs = (notifications || []).filter((n) => n.status === 'delivered');
+  const nextAlarm = getNextScheduledAlarm(schedule);
 
   const scheduleHtml = schedule.length === 0 ? `
     <div class="empty-state">
@@ -139,6 +141,15 @@ export function renderDashboardView(data) {
               <p class="card-sub">${escapeHtml(t('dash.dual_stage_sub'))}</p>
             </div>
           </div>
+          ${nextAlarm && deliveredNotifs.length === 0 ? `
+            <div class="next-ring-card">
+              <div style="width:34px;height:34px;border-radius:11px;background:var(--primary);color:var(--primary-text);display:grid;place-items:center;flex-shrink:0">${icon('clock', 17)}</div>
+              <div style="min-width:0">
+                <div class="next-ring-title">${escapeHtml(t('notif.next_ring'))}: ${escapeHtml(nextAlarm.fireTimeLabel)} (${escapeHtml(formatCountdown(nextAlarm.fireAtMs - Date.now()))})</div>
+                <div class="next-ring-sub">${escapeHtml(nextAlarm.habitTitle)} · ${escapeHtml(t(`notif.stage_${nextAlarm.stage}`))}</div>
+              </div>
+            </div>
+          ` : ''}
           ${deliveredNotifs.slice(0, 2).map((n) => `
             <div class="os-notif stage-${escapeHtml(n.stage)}" style="box-shadow:none;background:var(--bg)">
               <div class="os-notif-top">
@@ -155,8 +166,8 @@ export function renderDashboardView(data) {
             </div>
           `).join('') || `<p class="card-sub" style="margin-bottom:10px">${escapeHtml(t('notif.empty'))}</p>`}
           <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <button class="btn btn-secondary btn-sm" data-sim-notif="pre">${icon('bell', 14)} ${escapeHtml(t('notif.test_pre'))}</button>
-            <button class="btn btn-secondary btn-sm" data-sim-notif="post">${icon('clock', 14)} ${escapeHtml(t('notif.test_post'))}</button>
+            <button class="btn btn-primary btn-sm" id="dash-btn-ics">${icon('calendar', 14)} ${escapeHtml(t('notif.calendar_export'))}</button>
+            <button class="btn btn-secondary btn-sm" data-open-shade="1">${icon('bell', 14)} ${escapeHtml(t('dash.simulate_notif'))}</button>
           </div>
         </div>
 

@@ -67,6 +67,10 @@ export function requireAuth(req, res) {
   return auth;
 }
 
+function isValidPin(val) {
+  return /^\d{6}$/.test(String(val || '').trim());
+}
+
 export async function handleAuthRoute(req, res, pathname) {
   const db = getDb();
 
@@ -75,13 +79,13 @@ export async function handleAuthRoute(req, res, pathname) {
     const body = await readJsonBody(req);
     const name = String(body.name || '').trim().slice(0, 80);
     const email = String(body.email || '').trim().toLowerCase();
-    const password = String(body.password || '');
+    const pin = String(body.pin ?? body.password ?? '').trim();
     const role = ['user', 'mentor', 'both'].includes(body.role) ? body.role : 'user';
     const language = ['en', 'hi', 'mr'].includes(body.language) ? body.language : 'en';
 
     if (!name) return sendError(res, 400, 'Please enter your name', 'INVALID_NAME');
     if (!isValidEmail(email)) return sendError(res, 400, 'Please enter a valid email', 'INVALID_EMAIL');
-    if (password.length < 8) return sendError(res, 400, 'Password must be at least 8 characters', 'WEAK_PASSWORD');
+    if (!isValidPin(pin)) return sendError(res, 400, 'PIN must be exactly 6 digits', 'INVALID_PIN');
 
     const existing = db.prepare('SELECT id FROM Users WHERE email = ?').get(email);
     if (existing) return sendError(res, 409, 'An account with this email already exists', 'EMAIL_EXISTS');
@@ -92,7 +96,7 @@ export async function handleAuthRoute(req, res, pathname) {
       inviteCode = generateInviteCode();
     }
     const now = new Date().toISOString();
-    const hash = hashPassword(password);
+    const hash = hashPassword(pin);
 
     db.prepare(`
       INSERT INTO Users (id, email, password_hash, name, role, language, theme, invite_code, onboarding_done, created_at, updated_at)
@@ -118,13 +122,14 @@ export async function handleAuthRoute(req, res, pathname) {
   if (req.method === 'POST' && pathname === '/api/auth/login') {
     const body = await readJsonBody(req);
     const email = String(body.email || '').trim().toLowerCase();
-    const password = String(body.password || '');
+    const pin = String(body.pin ?? body.password ?? '').trim();
 
-    if (!email || !password) return sendError(res, 400, 'Email and password are required', 'MISSING_CREDENTIALS');
+    if (!email || !pin) return sendError(res, 400, 'Email and 6-digit PIN are required', 'MISSING_CREDENTIALS');
+    if (!isValidPin(pin)) return sendError(res, 400, 'PIN must be exactly 6 digits', 'INVALID_PIN');
 
     const user = db.prepare('SELECT * FROM Users WHERE email = ?').get(email);
-    if (!user || !verifyPassword(password, user.password_hash)) {
-      return sendError(res, 401, 'Invalid email or password', 'INVALID_CREDENTIALS');
+    if (!user || !verifyPassword(pin, user.password_hash)) {
+      return sendError(res, 401, 'Invalid email or 6-digit PIN', 'INVALID_CREDENTIALS');
     }
 
     const deviceLabel = req.headers['user-agent']?.slice(0, 60) || 'Web Browser';
@@ -184,13 +189,13 @@ export async function handleAuthRoute(req, res, pathname) {
     });
   }
 
-  // POST /api/auth/reset-password
+  // POST /api/auth/reset-password (accepts 6-digit PIN)
   if (req.method === 'POST' && pathname === '/api/auth/reset-password') {
     const body = await readJsonBody(req);
     const token = String(body.token || '').trim();
-    const newPassword = String(body.newPassword || '');
+    const newPin = String(body.newPin ?? body.newPassword ?? '').trim();
     if (!token) return sendError(res, 400, 'Reset token is required', 'INVALID_TOKEN');
-    if (newPassword.length < 8) return sendError(res, 400, 'Password must be at least 8 characters', 'WEAK_PASSWORD');
+    if (!isValidPin(newPin)) return sendError(res, 400, 'New PIN must be exactly 6 digits', 'INVALID_PIN');
 
     const tokenHash = sha256(token);
     const row = db.prepare('SELECT * FROM PasswordResets WHERE token_hash = ? AND used_at IS NULL').get(tokenHash);
@@ -199,11 +204,11 @@ export async function handleAuthRoute(req, res, pathname) {
     }
 
     const now = new Date().toISOString();
-    db.prepare('UPDATE Users SET password_hash = ?, updated_at = ? WHERE id = ?').run(hashPassword(newPassword), now, row.user_id);
+    db.prepare('UPDATE Users SET password_hash = ?, updated_at = ? WHERE id = ?').run(hashPassword(newPin), now, row.user_id);
     db.prepare('UPDATE PasswordResets SET used_at = ? WHERE id = ?').run(now, row.id);
     db.prepare('DELETE FROM Sessions WHERE user_id = ?').run(row.user_id);
 
-    return sendJson(res, 200, { ok: true, message: 'Password updated successfully. Please sign in.' });
+    return sendJson(res, 200, { ok: true, message: 'PIN updated successfully. Please sign in.' });
   }
 
   return false;

@@ -170,8 +170,8 @@ export async function handleApiRoute(req, res, urlObj) {
     const goals = db.prepare("SELECT * FROM Goals WHERE user_id = ? AND status = 'active' ORDER BY end_date ASC LIMIT 3")
       .all(userId).map((g) => serializeGoal(g, userId));
     const notifications = db.prepare(`
-      SELECT * FROM Notifications WHERE user_id = ? AND status IN ('delivered', 'pending')
-      ORDER BY CASE WHEN status = 'delivered' THEN 0 ELSE 1 END, scheduled_for ASC LIMIT 12
+      SELECT * FROM Notifications WHERE user_id = ? AND status = 'delivered'
+      ORDER BY scheduled_for DESC LIMIT 12
     `).all(userId);
 
     const pendingMentorInvites = db.prepare(`

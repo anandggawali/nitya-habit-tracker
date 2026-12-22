@@ -3,7 +3,11 @@
 // Mirrors the full Node.js + SQLite backend using localStorage so every feature works
 // seamlessly on mobile over HTTPS — including real Service Worker notifications!
 
-const STORAGE_KEY = 'nitya_demo_db_v1';
+const STORAGE_KEY = 'nitya_demo_db_v2';
+
+function isValidPin(val) {
+  return /^\d{6}$/.test(String(val || '').trim());
+}
 
 const BADGE_DEFS = [
   { key: 'first_step', icon: 'sparkle', color: '#14B8A6', check: (s) => s.totalDone >= 1 },
@@ -76,7 +80,7 @@ function makeSeedDb() {
     {
       id: aaravId,
       email: 'aarav@nitya.app',
-      password: 'Nitya@1234',
+      pin: '123456',
       name: 'Aarav Sharma',
       role: 'user',
       language: localStorage.getItem('nitya_lang') || 'en',
@@ -95,7 +99,7 @@ function makeSeedDb() {
     {
       id: meeraId,
       email: 'meera@nitya.app',
-      password: 'Mentor@1234',
+      pin: '654321',
       name: 'Dr. Meera Kulkarni',
       role: 'both',
       language: localStorage.getItem('nitya_lang') || 'en',
@@ -283,20 +287,8 @@ function makeSeedDb() {
     }
   ];
 
-  const notifications = [
-    {
-      id: 'ntf_demo_pre', user_id: aaravId, habit_id: 'hab_water', stage: 'pre',
-      title: 'Upcoming Habit',
-      body: 'Hydration — 2 Glasses of Water in 10 min (10:30)',
-      scheduled_for: nowIso, status: 'delivered', log_date: today, scheduled_time: '10:30', created_at: nowIso
-    },
-    {
-      id: 'ntf_demo_post', user_id: aaravId, habit_id: 'hab_evening_med', stage: 'post',
-      title: 'Medicine Check-In',
-      body: 'Have you taken "Evening Vitamin & Omega-3" scheduled at 20:30?',
-      scheduled_for: nowIso, status: 'delivered', log_date: today, scheduled_time: '20:30', created_at: nowIso
-    }
-  ];
+  // Start with NO fake ringing alerts — alerts ring ONLY at their exact scheduled times!
+  const notifications = [];
 
   const db = {
     users,
@@ -336,7 +328,7 @@ function saveDb(db) {
 
 function publicUser(u) {
   if (!u) return null;
-  const { password, ...rest } = u;
+  const { pin, password, ...rest } = u;
   return rest;
 }
 
@@ -579,19 +571,23 @@ export async function handleStaticApi(path, options = {}) {
     return { templates: STATIC_TEMPLATES };
   }
 
-  // Auth routes
+  // Auth routes (6-digit PIN)
   if (pathname === '/api/auth/login' && method === 'POST') {
     const email = String(body.email || '').trim().toLowerCase();
-    const u = db.users.find((x) => x.email.toLowerCase() === email && x.password === body.password);
-    if (!u) { const e = new Error('Invalid email or password'); e.status = 401; throw e; }
+    const pin = String(body.pin ?? body.password ?? '').trim();
+    if (!isValidPin(pin)) { const e = new Error('PIN must be exactly 6 digits'); e.status = 400; throw e; }
+    const u = db.users.find((x) => x.email.toLowerCase() === email && (x.pin === pin || x.password === pin));
+    if (!u) { const e = new Error('Invalid email or 6-digit PIN'); e.status = 401; throw e; }
     db.currentUserId = u.id; saveDb(db);
     return { user: publicUser(u), token: 'demo-local-token' };
   }
   if (pathname === '/api/auth/register' && method === 'POST') {
     const email = String(body.email || '').trim().toLowerCase();
+    const pin = String(body.pin ?? body.password ?? '').trim();
+    if (!isValidPin(pin)) { const e = new Error('PIN must be exactly 6 digits'); e.status = 400; throw e; }
     if (db.users.some((x) => x.email === email)) { const e = new Error('Email already exists'); e.status = 409; throw e; }
     const u = {
-      id: uid('usr'), email, password: body.password, name: body.name,
+      id: uid('usr'), email, pin, name: body.name,
       role: body.role || 'user', language: body.language || 'en', theme: 'light',
       inviteCode: `NT-${Math.random().toString(36).slice(2, 6).toUpperCase()}-${Math.floor(100 + Math.random() * 899)}`,
       onboardingDone: false, timezone: 'Asia/Kolkata',
@@ -612,11 +608,13 @@ export async function handleStaticApi(path, options = {}) {
     return { ok: true, message: 'Demo reset token generated.', demoResetToken: token };
   }
   if (pathname === '/api/auth/reset-password' && method === 'POST') {
+    const newPin = String(body.newPin ?? body.newPassword ?? '').trim();
+    if (!isValidPin(newPin)) { const e = new Error('New PIN must be exactly 6 digits'); e.status = 400; throw e; }
     const email = db.resets[body.token];
     const u = db.users.find((x) => x.email === email);
     if (!u) { const e = new Error('Invalid reset token'); e.status = 400; throw e; }
-    u.password = body.newPassword; delete db.resets[body.token]; saveDb(db);
-    return { ok: true, message: 'Password updated!' };
+    u.pin = newPin; delete db.resets[body.token]; saveDb(db);
+    return { ok: true, message: 'PIN updated successfully!' };
   }
 
   const user = db.users.find((x) => x.id === db.currentUserId);

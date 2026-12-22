@@ -46,7 +46,7 @@ export function seedDatabase(force = false) {
   const nowIso = new Date().toISOString();
   const sixtyDaysAgo = addDays(today, -65);
 
-  // 1. Seed Primary Demo User (Aarav Sharma — Patient/Individual)
+  // 1. Seed Primary Demo User (Aarav Sharma — Patient/Individual, PIN: 123456)
   const aaravId = 'usr_aarav_demo';
   db.prepare(`
     INSERT INTO Users (
@@ -54,9 +54,9 @@ export function seedDatabase(force = false) {
       default_pre_reminder_min, default_post_followup_min, report_frequency,
       share_medicine_details, share_health_notes, created_at, updated_at
     ) VALUES (?, ?, ?, ?, 'user', 'en', 'light', 'NT-AARV-7K2', 1, 10, 15, 'weekly', 1, 0, ?, ?)
-  `).run(aaravId, 'aarav@nitya.app', hashPassword('Nitya@1234'), 'Aarav Sharma', sixtyDaysAgo + 'T07:00:00.000Z', nowIso);
+  `).run(aaravId, 'aarav@nitya.app', hashPassword('123456'), 'Aarav Sharma', sixtyDaysAgo + 'T07:00:00.000Z', nowIso);
 
-  // 2. Seed Mentor/Caregiver Demo User (Dr. Meera Kulkarni — Caregiver/Mentor)
+  // 2. Seed Mentor/Caregiver Demo User (Dr. Meera Kulkarni — Caregiver/Mentor, PIN: 654321)
   const meeraId = 'usr_meera_demo';
   db.prepare(`
     INSERT INTO Users (
@@ -64,7 +64,7 @@ export function seedDatabase(force = false) {
       default_pre_reminder_min, default_post_followup_min, report_frequency,
       share_medicine_details, share_health_notes, created_at, updated_at
     ) VALUES (?, ?, ?, ?, 'both', 'en', 'light', 'NT-MERA-4M9', 1, 5, 10, 'weekly', 1, 0, ?, ?)
-  `).run(meeraId, 'meera@nitya.app', hashPassword('Mentor@1234'), 'Dr. Meera Kulkarni', sixtyDaysAgo + 'T07:00:00.000Z', nowIso);
+  `).run(meeraId, 'meera@nitya.app', hashPassword('654321'), 'Dr. Meera Kulkarni', sixtyDaysAgo + 'T07:00:00.000Z', nowIso);
 
   // 3. Seed Approved Mentor Link
   const linkId = 'ml_aarav_meera';
@@ -269,18 +269,8 @@ export function seedDatabase(force = false) {
   generateMentorReport(link, 'weekly');
   generateMentorReport(link, 'monthly');
 
-  // 8. Seed dual-stage notifications for today so notification shade feels alive right away
+  // 8. Schedule dual-stage notifications strictly for their exact times (no fake pre-delivered flood!)
   syncDualStageNotificationsForUser(aaravId);
-  // Ensure at least one delivered pre-task and one delivered post-task notification for instant interactive testing
-  db.prepare(`
-    INSERT INTO Notifications (id, user_id, habit_id, stage, title, body, scheduled_for, status, log_date, scheduled_time, created_at)
-    VALUES (?, ?, 'hab_water', 'pre', 'Upcoming Habit', 'Hydration — 2 Glasses of Water in 10 min (10:30)', ?, 'delivered', ?, '10:30', ?)
-  `).run(generateId('ntf'), aaravId, nowIso, today, nowIso);
-
-  db.prepare(`
-    INSERT INTO Notifications (id, user_id, habit_id, stage, title, body, scheduled_for, status, log_date, scheduled_time, created_at)
-    VALUES (?, ?, 'hab_evening_med', 'post', 'Medicine Check-In', 'Have you taken "Evening Vitamin & Omega-3" scheduled at 20:30?', ?, 'delivered', ?, '20:30', ?)
-  `).run(generateId('ntf'), aaravId, nowIso, today, nowIso);
 
   return { seeded: true };
 }

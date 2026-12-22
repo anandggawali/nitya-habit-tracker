@@ -1,6 +1,6 @@
 import { escapeHtml, icon } from '../icons.js';
 import { getLang, t } from '../i18n.js';
-import { getNotificationPermission } from '../notifications.js';
+import { getNotificationPermission, buildTodayAlarmPlan, formatCountdown } from '../notifications.js';
 
 export function renderHabitModal(habit = null, goals = []) {
   const isEdit = Boolean(habit);
@@ -214,14 +214,18 @@ export function renderOnboardingModal() {
   `;
 }
 
-export function renderNotificationShade(notifications = []) {
+export function renderNotificationShade(notifications = [], schedule = []) {
   const perm = getNotificationPermission();
-  const active = notifications.filter((n) => n.status === 'delivered' || n.status === 'pending');
+  // ONLY show currently ringing/delivered alerts — NEVER flood future or past ones!
+  const ringing = notifications.filter((n) => n.status === 'delivered');
+  const now = Date.now();
+  const upcoming = buildTodayAlarmPlan(schedule).filter((p) => p.fireAtMs > now);
+  const nextAlarm = upcoming[0] || null;
 
   return `
     <div class="shade-backdrop" data-close-shade="1">
       <div class="shade-drawer" role="dialog" aria-label="${escapeHtml(t('notif.title'))}">
-        <div class="modal-header" style="margin-bottom:8px">
+        <div class="modal-header" style="margin-bottom:10px">
           <div>
             <h2 style="font-size:18px">${escapeHtml(t('notif.title'))}</h2>
             <p class="card-sub">${escapeHtml(t('notif.subtitle'))}</p>
@@ -229,10 +233,17 @@ export function renderNotificationShade(notifications = []) {
           <button class="icon-btn" data-close-shade="1">${icon('x', 20)}</button>
         </div>
 
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px">
-          <button class="btn btn-primary btn-sm" data-sim-notif="pre">${icon('bell', 14)} ${escapeHtml(t('notif.test_pre'))}</button>
-          <button class="btn btn-secondary btn-sm" data-sim-notif="post">${icon('clock', 14)} ${escapeHtml(t('notif.test_post'))}</button>
-        </div>
+        ${nextAlarm ? `
+          <div class="next-ring-card">
+            <div style="width:36px;height:36px;border-radius:12px;background:var(--primary);color:var(--primary-text);display:grid;place-items:center;flex-shrink:0">
+              ${icon('clock', 18)}
+            </div>
+            <div style="min-width:0;flex:1">
+              <div class="next-ring-title">${escapeHtml(t('notif.next_ring'))}: ${escapeHtml(nextAlarm.fireTimeLabel)} (${escapeHtml(formatCountdown(nextAlarm.fireAtMs - now))})</div>
+              <div class="next-ring-sub">${escapeHtml(nextAlarm.habitTitle)} · ${escapeHtml(t(`notif.stage_${nextAlarm.stage}`))}</div>
+            </div>
+          </div>
+        ` : ''}
 
         ${perm !== 'granted' ? `
           <div class="alert-box" style="background:var(--info-bg);color:var(--info);display:flex;align-items:center;justify-content:space-between;gap:8px">
@@ -241,13 +252,26 @@ export function renderNotificationShade(notifications = []) {
           </div>
         ` : ''}
 
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">
+          <button class="btn btn-primary btn-sm" id="btn-test-ring-10s">${icon('clock', 14)} ${escapeHtml(t('notif.test_10s'))}</button>
+          <button class="btn btn-secondary btn-sm" data-sim-notif="pre">${icon('bell', 14)} ${escapeHtml(t('notif.test_pre'))}</button>
+          <button class="btn btn-secondary btn-sm" data-sim-notif="post">${escapeHtml(t('notif.test_post'))}</button>
+        </div>
+
+        <button class="btn btn-secondary btn-sm btn-block" id="btn-export-ics" style="margin-bottom:8px;justify-content:center">
+          ${icon('calendar', 15)} ${escapeHtml(t('notif.calendar_export'))}
+        </button>
+        <p style="font-size:11.5px;color:var(--text-muted);margin:0 0 14px;line-height:1.45">
+          ${escapeHtml(t('notif.bg_note'))}
+        </p>
+
         <div style="flex:1">
-          ${active.length === 0 ? `
-            <div class="empty-state">
-              ${icon('bell', 36)}
-              <p>${escapeHtml(t('notif.empty'))}</p>
+          ${ringing.length === 0 ? `
+            <div class="empty-state" style="padding:20px 12px">
+              ${icon('bell', 32)}
+              <p style="font-size:13px">${escapeHtml(t('notif.empty'))}</p>
             </div>
-          ` : active.map((n) => `
+          ` : ringing.map((n) => `
             <div class="os-notif stage-${escapeHtml(n.stage)}">
               <div class="os-notif-top">
                 <span class="os-notif-app">${icon('bell', 13)} ${escapeHtml(t('app.name'))} · ${escapeHtml(t(`notif.stage_${n.stage}`))}</span>
@@ -263,10 +287,29 @@ export function renderNotificationShade(notifications = []) {
               </div>
             </div>
           `).join('')}
+
+          ${upcoming.length > 0 ? `
+            <div style="margin-top:16px">
+              <div style="font-size:12px;font-weight:800;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.04em;margin-bottom:6px">
+                ${escapeHtml(t('notif.upcoming_today'))}
+              </div>
+              <div class="upcoming-list">
+                ${upcoming.slice(0, 6).map((u) => `
+                  <div class="upcoming-row">
+                    <div style="min-width:0">
+                      <strong style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(u.habitTitle)}</strong>
+                      <span style="color:var(--text-muted);font-size:11.5px">${escapeHtml(t(`notif.stage_${u.stage}`))}</span>
+                    </div>
+                    <span class="upcoming-time">${escapeHtml(u.fireTimeLabel)}</span>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
         </div>
 
-        ${active.length > 0 ? `
-          <button class="btn btn-secondary btn-block btn-sm" id="btn-dismiss-all-notifs" style="margin-top:10px">${escapeHtml(t('notif.mark_read'))}</button>
+        ${ringing.length > 0 ? `
+          <button class="btn btn-secondary btn-block btn-sm" id="btn-dismiss-all-notifs" style="margin-top:12px">${escapeHtml(t('notif.mark_read'))}</button>
         ` : ''}
       </div>
     </div>

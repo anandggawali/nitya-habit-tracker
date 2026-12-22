@@ -132,6 +132,6 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, HOST, () => {
   console.log(`\n  Nitya Habit Tracker running at http://${HOST}:${PORT}`);
-  console.log('  Demo User:   aarav@nitya.app  / Nitya@1234');
-  console.log('  Demo Mentor: meera@nitya.app  / Mentor@1234\n');
+  console.log('  Demo User:   aarav@nitya.app  / PIN: 123456');
+  console.log('  Demo Mentor: meera@nitya.app  / PIN: 654321\n');
 });

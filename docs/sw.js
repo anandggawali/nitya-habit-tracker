@@ -1,8 +1,7 @@
-// Service Worker supporting PWA caching and interactive Notification Shade actions
-// Actions: "Done", "Not Done", "Snooze 10m", "Skip"
-// Works both with the full Node.js backend AND in static GitHub Pages HTTPS demo mode!
+// Service Worker supporting PWA caching, Web Push (closed-app mobile alerts),
+// and interactive Notification Shade actions: Done, Not Done, Snooze 10m, Skip.
 
-const CACHE_NAME = 'nitya-shell-v3';
+const CACHE_NAME = 'nitya-shell-v4';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -27,6 +26,31 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.includes('/api/')) return;
   event.respondWith(
     fetch(event.request).catch(() => caches.match(event.request))
+  );
+});
+
+// Background Web Push handler — wakes the phone even when Nitya is closed!
+self.addEventListener('push', (event) => {
+  let payload = { title: 'Nitya Reminder', body: 'You have a scheduled habit check-in.' };
+  try {
+    if (event.data) payload = { ...payload, ...event.data.json() };
+  } catch {
+    if (event.data) payload.body = event.data.text();
+  }
+  event.waitUntil(
+    self.registration.showNotification(payload.title, {
+      body: payload.body,
+      tag: payload.id || 'nitya-push',
+      renotify: true,
+      requireInteraction: true,
+      vibrate: [250, 120, 250],
+      data: { notifId: payload.id, habitId: payload.habitId, stage: payload.stage || 'pre' },
+      actions: [
+        { action: 'done', title: '✓ Done' },
+        { action: 'not_done', title: '✕ Not Done' },
+        { action: 'snooze', title: '⏱ Snooze 10m' }
+      ]
+    })
   );
 });
 

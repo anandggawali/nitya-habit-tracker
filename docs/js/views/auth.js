@@ -1,6 +1,27 @@
 import { escapeHtml, icon } from '../icons.js';
 import { getLang, t } from '../i18n.js';
 
+function renderPinInput(fieldName = 'pin', labelKey = 'auth.password', idPrefix = 'pin') {
+  return `
+    <div class="field">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <label for="${idPrefix}-0">${escapeHtml(t(labelKey))}</label>
+        <button type="button" id="btn-toggle-pin" data-target-prefix="${idPrefix}" style="font-size:12px;font-weight:700;color:var(--text-muted)">
+          ${escapeHtml(t('auth.pin_show'))}
+        </button>
+      </div>
+      <div class="pin-boxes" data-pin-group="${idPrefix}">
+        ${[0, 1, 2, 3, 4, 5].map((i) => `
+          <input id="${idPrefix}-${i}" class="pin-digit" type="password" inputmode="numeric" pattern="[0-9]" maxlength="1"
+            autocomplete="${i === 0 ? 'one-time-code' : 'off'}" aria-label="Digit ${i + 1}" required />
+        `).join('')}
+      </div>
+      <input type="hidden" name="${fieldName}" id="${idPrefix}-hidden" />
+      <span style="font-size:12px;color:var(--text-muted)">${escapeHtml(t('auth.pin_hint'))}</span>
+    </div>
+  `;
+}
+
 export function renderAuthView(mode = 'login', feedback = {}) {
   const lang = getLang();
   const isLogin = mode === 'login';
@@ -38,9 +59,9 @@ export function renderAuthView(mode = 'login', feedback = {}) {
           <h1>${escapeHtml(t('app.tagline'))}</h1>
           <p>${escapeHtml(t('auth.welcome_sub'))}</p>
           <div class="auth-features">
-            <div class="auth-feat">${icon('bell', 20)} <span>${escapeHtml(t('dash.dual_stage_banner'))} — ${escapeHtml(t('notif.action_done'))} / ${escapeHtml(t('notif.action_not_done'))} / ${escapeHtml(t('notif.action_snooze'))}</span></div>
+            <div class="auth-feat">${icon('lock', 20)} <span>6-Digit PIN · Fast &amp; Secure Access</span></div>
+            <div class="auth-feat">${icon('bell', 20)} <span>${escapeHtml(t('notif.title'))}</span></div>
             <div class="auth-feat">${icon('pill', 20)} <span>${escapeHtml(t('cat.medicine'))} · ${escapeHtml(t('cat.health'))} · ${escapeHtml(t('cat.diet'))}</span></div>
-            <div class="auth-feat">${icon('users', 20)} <span>${escapeHtml(t('mentor.title'))}</span></div>
             <div class="auth-feat">${icon('globe', 20)} <span>English · हिन्दी · मराठी</span></div>
           </div>
         </div>
@@ -51,7 +72,7 @@ export function renderAuthView(mode = 'login', feedback = {}) {
 
       <div class="auth-form-side">
         <div class="auth-card">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
             <h2 style="margin:0;font-size:23px;font-weight:800;letter-spacing:-0.02em">${escapeHtml(heading)}</h2>
           </div>
           ${sub ? `<p class="card-sub" style="margin-bottom:18px">${escapeHtml(sub)}</p>` : ''}
@@ -83,20 +104,16 @@ export function renderAuthView(mode = 'login', feedback = {}) {
                 <label for="auth-token">${escapeHtml(t('auth.reset_token'))}</label>
                 <input id="auth-token" name="token" type="text" class="input" required value="${escapeHtml(feedback.demoToken || '')}" />
               </div>
-              <div class="field">
-                <label for="auth-new-pw">${escapeHtml(t('auth.new_password'))}</label>
-                <input id="auth-new-pw" name="newPassword" type="password" class="input" required minlength="8" autocomplete="new-password" />
-              </div>
+              ${renderPinInput('newPin', 'auth.new_password', 'reset-pin')}
             ` : ''}
 
             ${isLogin || isRegister ? `
-              <div class="field">
-                <div style="display:flex;justify-content:space-between;align-items:center">
-                  <label for="auth-password">${escapeHtml(t('auth.password'))}</label>
-                  ${isLogin ? `<button type="button" data-auth-mode="forgot" style="font-size:12.5px;font-weight:700;color:var(--primary)">${escapeHtml(t('auth.forgot_link'))}</button>` : ''}
+              ${renderPinInput('pin', 'auth.password', 'auth-pin')}
+              ${isLogin ? `
+                <div style="text-align:right;margin:-6px 0 12px">
+                  <button type="button" data-auth-mode="forgot" style="font-size:12.5px;font-weight:700;color:var(--primary)">${escapeHtml(t('auth.forgot_link'))}</button>
                 </div>
-                <input id="auth-password" name="password" type="password" class="input" required minlength="${isRegister ? 8 : 1}" autocomplete="${isLogin ? 'current-password' : 'new-password'}" />
-              </div>
+              ` : ''}
             ` : ''}
 
             ${isRegister ? `
@@ -131,7 +148,7 @@ export function renderAuthView(mode = 'login', feedback = {}) {
           ${isLogin ? `
             <div class="divider"></div>
             <div style="font-size:12px;font-weight:700;color:var(--text-muted);text-align:center">${escapeHtml(t('auth.demo_title'))}</div>
-            <div class="demo-pills">
+            <div class="demo-pills" style="grid-template-columns:1fr">
               <button type="button" class="btn btn-secondary btn-sm" data-demo-login="user">${icon('heart', 14)} ${escapeHtml(t('auth.demo_user'))}</button>
               <button type="button" class="btn btn-secondary btn-sm" data-demo-login="mentor">${icon('users', 14)} ${escapeHtml(t('auth.demo_mentor'))}</button>
             </div>

@@ -3,7 +3,14 @@ import { getLang, loadLanguage, t } from './i18n.js';
 import { escapeHtml, icon } from './icons.js';
 import { applyTheme, state } from './store.js';
 import { launchConfetti } from './confetti.js';
-import { registerServiceWorker, requestBrowserNotifications, showOsNotification } from './notifications.js';
+import {
+  downloadAlarmCalendar,
+  registerServiceWorker,
+  requestBrowserNotifications,
+  showOsNotification,
+  startExactTimeAlarmLoop,
+  unlockAudio
+} from './notifications.js';
 import { renderAuthView } from './views/auth.js';
 import { renderDashboardView } from './views/dashboard.js';
 import { renderHabitsView } from './views/habits.js';
@@ -54,7 +61,7 @@ function closeShade() {
 
 function openShade() {
   state.shadeOpen = true;
-  shadeRoot.innerHTML = renderNotificationShade(state.notifications);
+  shadeRoot.innerHTML = renderNotificationShade(state.notifications, state.dashboard?.schedule || []);
   bindShadeEvents();
 }
 
@@ -249,7 +256,7 @@ function render() {
   bindGlobalEvents();
 
   if (state.shadeOpen) {
-    shadeRoot.innerHTML = renderNotificationShade(state.notifications);
+    shadeRoot.innerHTML = renderNotificationShade(state.notifications, state.dashboard?.schedule || []);
     bindShadeEvents();
   }
 
@@ -274,7 +281,49 @@ async function switchLanguage(lang) {
   }
 }
 
+function wirePinInputs() {
+  const group = appEl.querySelector('[data-pin-group]');
+  if (!group) return;
+  const prefix = group.dataset.pinGroup;
+  const digits = Array.from(group.querySelectorAll('.pin-digit'));
+  const hidden = document.getElementById(`${prefix}-hidden`);
+  const sync = () => {
+    if (hidden) hidden.value = digits.map((d) => d.value.replace(/\D/g, '')).join('');
+  };
+  digits.forEach((inp, idx) => {
+    inp.addEventListener('input', () => {
+      inp.value = inp.value.replace(/\D/g, '').slice(0, 1);
+      sync();
+      if (inp.value && idx < digits.length - 1) digits[idx + 1].focus();
+    });
+    inp.addEventListener('keydown', (e) => {
+      if (e.key === 'Backspace' && !inp.value && idx > 0) {
+        digits[idx - 1].focus();
+        digits[idx - 1].value = '';
+        sync();
+      }
+    });
+    inp.addEventListener('paste', (e) => {
+      const txt = (e.clipboardData?.getData('text') || '').replace(/\D/g, '').slice(0, 6);
+      if (txt.length) {
+        e.preventDefault();
+        txt.split('').forEach((ch, i) => { if (digits[i]) digits[i].value = ch; });
+        sync();
+        digits[Math.min(txt.length, 5)].focus();
+      }
+    });
+  });
+
+  const toggleBtn = document.getElementById('btn-toggle-pin');
+  toggleBtn?.addEventListener('click', () => {
+    const showing = digits[0]?.type === 'text';
+    digits.forEach((d) => { d.type = showing ? 'password' : 'text'; });
+    toggleBtn.textContent = showing ? t('auth.pin_show') : t('auth.pin_hide');
+  });
+}
+
 function bindAuthEvents() {
+  wirePinInputs();
   appEl.querySelectorAll('[data-lang]').forEach((btn) =>
     btn.addEventListener('click', () => switchLanguage(btn.dataset.lang))
   );
@@ -287,13 +336,14 @@ function bindAuthEvents() {
   );
   appEl.querySelectorAll('[data-demo-login]').forEach((btn) =>
     btn.addEventListener('click', async () => {
+      unlockAudio();
       const isMentor = btn.dataset.demoLogin === 'mentor';
       try {
         const res = await api('/api/auth/login', {
           method: 'POST',
           body: {
             email: isMentor ? 'meera@nitya.app' : 'aarav@nitya.app',
-            password: isMentor ? 'Mentor@1234' : 'Nitya@1234'
+            pin: isMentor ? '654321' : '123456'
           }
         });
         state.user = res.user;
@@ -314,14 +364,17 @@ function bindAuthEvents() {
   if (form) {
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
+      unlockAudio();
       const mode = form.dataset.mode;
       const fd = new FormData(form);
       authFeedback = {};
       try {
         if (mode === 'login') {
+          const pin = String(fd.get('pin') || '').trim();
+          if (!/^\d{6}$/.test(pin)) throw new Error('PIN must be exactly 6 digits');
           const res = await api('/api/auth/login', {
             method: 'POST',
-            body: { email: fd.get('email'), password: fd.get('password') }
+            body: { email: fd.get('email'), pin }
           });
           state.user = res.user;
           await loadLanguage(res.user.language);
@@ -330,12 +383,14 @@ function bindAuthEvents() {
           await loadRouteData('dashboard');
           render();
         } else if (mode === 'register') {
+          const pin = String(fd.get('pin') || '').trim();
+          if (!/^\d{6}$/.test(pin)) throw new Error('PIN must be exactly 6 digits');
           const res = await api('/api/auth/register', {
             method: 'POST',
             body: {
               name: fd.get('name'),
               email: fd.get('email'),
-              password: fd.get('password'),
+              pin,
               role: fd.get('role'),
               language: getLang()
             }
@@ -353,9 +408,11 @@ function bindAuthEvents() {
           if (res.demoResetToken) authMode = 'reset';
           render();
         } else if (mode === 'reset') {
+          const newPin = String(fd.get('newPin') || '').trim();
+          if (!/^\d{6}$/.test(newPin)) throw new Error('New PIN must be exactly 6 digits');
           const res = await api('/api/auth/reset-password', {
             method: 'POST',
-            body: { token: fd.get('token'), newPassword: fd.get('newPassword') }
+            body: { token: fd.get('token'), newPin }
           });
           authMode = 'login';
           authFeedback = { success: res.message };
@@ -561,6 +618,20 @@ function bindShadeEvents() {
   shadeRoot.querySelectorAll('[data-sim-notif]').forEach((btn) =>
     btn.addEventListener('click', () => simulateDualStageNotification(btn.dataset.simNotif))
   );
+  document.getElementById('btn-test-ring-10s')?.addEventListener('click', async () => {
+    unlockAudio();
+    if (Notification?.permission === 'default') {
+      await requestBrowserNotifications().catch(() => {});
+    }
+    showToast(t('notif.test_10s_toast'), 'clock');
+    setTimeout(() => {
+      simulateDualStageNotification('pre');
+    }, 10_000);
+  });
+  document.getElementById('btn-export-ics')?.addEventListener('click', () => {
+    downloadAlarmCalendar(state.habits || []);
+    showToast(t('notif.calendar_done'), 'calendar');
+  });
   document.getElementById('shade-enable-push')?.addEventListener('click', async () => {
     const p = await requestBrowserNotifications();
     showToast(p === 'granted' ? t('notif.enabled') : 'Permission declined', 'bell');
@@ -610,6 +681,10 @@ function bindGlobalEvents() {
   appEl.querySelectorAll('[data-open-goal]').forEach((btn) =>
     btn.addEventListener('click', () => bindGoalModal())
   );
+  document.getElementById('dash-btn-ics')?.addEventListener('click', () => {
+    downloadAlarmCalendar(state.habits || []);
+    showToast(t('notif.calendar_done'), 'calendar');
+  });
   appEl.querySelectorAll('[data-sim-notif]').forEach((btn) =>
     btn.addEventListener('click', () => simulateDualStageNotification(btn.dataset.simNotif))
   );
@@ -915,6 +990,31 @@ async function bootstrap() {
   state.loading = false;
   appEl.classList.remove('app-loading');
   render();
+
+  // Start strict exact-time notification alarm loop (rings ONLY at each habit's exact scheduled time!)
+  startExactTimeAlarmLoop(
+    () => (state.user ? state.dashboard?.schedule || [] : []),
+    async (slot) => {
+      try {
+        const res = await api('/api/notifications/simulate', {
+          method: 'POST',
+          body: { stage: slot.stage, habitId: slot.habitId }
+        });
+        const notif = res.notification;
+        state.notifications = [notif, ...(state.notifications || [])];
+        await showOsNotification(notif);
+        showToast(`${slot.habitTitle} — ${t(`notif.stage_${slot.stage}`)}`, 'bell');
+        render();
+      } catch {
+        const fallback = { id: slot.key, title: slot.title, body: slot.body, stage: slot.stage, habit_id: slot.habitId, scheduled_time: slot.scheduledTime, status: 'delivered' };
+        state.notifications = [fallback, ...(state.notifications || [])];
+        await showOsNotification(fallback);
+        render();
+      }
+    }
+  );
+  // Unlock Web Audio chime cleanly on first user interaction
+  document.addEventListener('pointerdown', unlockAudio, { once: true });
 }
 
 bootstrap();

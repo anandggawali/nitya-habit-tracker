@@ -39,11 +39,17 @@ async function run() {
   const medRow = db.prepare("SELECT notes_enc FROM Habits WHERE id = 'hab_bp_med'").get();
   assert.ok(medRow.notes_enc.startsWith('enc:v1:'), 'Medicine notes must be AES-256-GCM encrypted in SQLite');
 
-  console.log('5. Logging in as demo patient (aarav@nitya.app)...');
+  console.log('5. Logging in as demo patient (aarav@nitya.app / PIN 123456)...');
+  const badPin = await req('/api/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'aarav@nitya.app', pin: '12ab' })
+  });
+  assert.equal(badPin.status, 400);
   const login = await req('/api/auth/login', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email: 'aarav@nitya.app', password: 'Nitya@1234' })
+    body: JSON.stringify({ email: 'aarav@nitya.app', pin: '123456' })
   });
   assert.equal(login.status, 200);
   const aaravToken = login.json.token;
@@ -105,11 +111,11 @@ async function run() {
   const del = await req(`/api/habits/${hid}`, { method: 'DELETE', headers: authH });
   assert.equal(del.status, 200);
 
-  console.log('10. Logging in as mentor (meera@nitya.app) & verifying linked reports...');
+  console.log('10. Logging in as mentor (meera@nitya.app / PIN 654321) & verifying linked reports...');
   const mLogin = await req('/api/auth/login', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email: 'meera@nitya.app', password: 'Mentor@1234' })
+    body: JSON.stringify({ email: 'meera@nitya.app', pin: '654321' })
   });
   assert.equal(mLogin.status, 200);
   const mentorH = { Authorization: `Bearer ${mLogin.json.token}`, 'Content-Type': 'application/json' };
@@ -122,12 +128,12 @@ async function run() {
   const forbidden = await req('/api/habits/hab_bp_med', { method: 'DELETE', headers: mentorH });
   assert.equal(forbidden.status, 404);
 
-  console.log('11. Testing Forgot Password & Reset Password flow...');
+  console.log('11. Testing Forgot PIN & Reset PIN flow (6-digit)...');
   const regEmail = `test_${Date.now()}@nitya.app`;
   const reg = await req('/api/auth/register', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name: 'Smoke Tester', email: regEmail, password: 'Password123', role: 'user', language: 'hi' })
+    body: JSON.stringify({ name: 'Smoke Tester', email: regEmail, pin: '246810', role: 'user', language: 'hi' })
   });
   assert.equal(reg.status, 201);
   const forgot = await req('/api/auth/forgot-password', {
@@ -140,13 +146,13 @@ async function run() {
   const reset = await req('/api/auth/reset-password', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ token: forgot.json.demoResetToken, newPassword: 'NewPassword456' })
+    body: JSON.stringify({ token: forgot.json.demoResetToken, newPin: '135790' })
   });
   assert.equal(reset.status, 200);
   const relogin = await req('/api/auth/login', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email: regEmail, password: 'NewPassword456' })
+    body: JSON.stringify({ email: regEmail, pin: '135790' })
   });
   assert.equal(relogin.status, 200);
   // Cleanup temp test user

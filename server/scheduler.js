@@ -42,24 +42,16 @@ export function syncDualStageNotificationsForUser(userId) {
 
       if (!preExists && !loggedStatus) {
         const preTime = combineDateAndTime(today, tm, -preMin);
+        const nowMs = Date.now();
+        // Exact-time rule: only ring if scheduled within the last 2 minutes; past alerts stay expired quietly!
+        const status = preTime.getTime() > nowMs ? 'pending' : (nowMs - preTime.getTime() <= 120_000 ? 'delivered' : 'expired');
         const titleKey = h.category === 'medicine' ? 'Upcoming Medicine' : 'Upcoming Habit';
         const body = `${h.title} — ${preMin === 0 ? 'scheduled now' : `in ${preMin} min`} (${tm})`;
         const id = generateId('ntf');
         db.prepare(`
           INSERT INTO Notifications (id, user_id, habit_id, stage, title, body, scheduled_for, status, log_date, scheduled_time, created_at)
           VALUES (?, ?, ?, 'pre', ?, ?, ?, ?, ?, ?, ?)
-        `).run(
-          id,
-          userId,
-          h.id,
-          titleKey,
-          body,
-          preTime.toISOString(),
-          preTime.getTime() <= Date.now() ? 'delivered' : 'pending',
-          today,
-          tm,
-          nowIso
-        );
+        `).run(id, userId, h.id, titleKey, body, preTime.toISOString(), status, today, tm, nowIso);
         created.push(id);
       }
 
@@ -71,24 +63,15 @@ export function syncDualStageNotificationsForUser(userId) {
 
       if (!postExists && loggedStatus !== 'done' && loggedStatus !== 'skipped') {
         const postTime = combineDateAndTime(today, tm, postMin);
+        const nowMs = Date.now();
+        const status = postTime.getTime() > nowMs ? 'pending' : (nowMs - postTime.getTime() <= 120_000 ? 'delivered' : 'expired');
         const title = h.category === 'medicine' ? 'Medicine Check-In' : 'Did you complete this?';
         const body = `Have you completed "${h.title}" scheduled at ${tm}?`;
         const id = generateId('ntf');
         db.prepare(`
           INSERT INTO Notifications (id, user_id, habit_id, stage, title, body, scheduled_for, status, log_date, scheduled_time, created_at)
           VALUES (?, ?, ?, 'post', ?, ?, ?, ?, ?, ?, ?)
-        `).run(
-          id,
-          userId,
-          h.id,
-          title,
-          body,
-          postTime.toISOString(),
-          postTime.getTime() <= Date.now() ? 'delivered' : 'pending',
-          today,
-          tm,
-          nowIso
-        );
+        `).run(id, userId, h.id, title, body, postTime.toISOString(), status, today, tm, nowIso);
         created.push(id);
       }
     }
@@ -233,9 +216,14 @@ export function startBackgroundScheduler() {
   const tick = () => {
     try {
       const db = getDb();
-      const nowIso = new Date().toISOString();
-      // Promote pending due notifications to delivered
-      db.prepare("UPDATE Notifications SET status = 'delivered' WHERE status = 'pending' AND scheduled_for <= ?").run(nowIso);
+      const nowMs = Date.now();
+      const nowIso = new Date(nowMs).toISOString();
+      const graceIso = new Date(nowMs - 120_000).toISOString();
+
+      // Exact-time rule: ONLY ring notifications whose scheduled time falls inside the current 2-minute window!
+      db.prepare("UPDATE Notifications SET status = 'delivered' WHERE status = 'pending' AND scheduled_for <= ? AND scheduled_for >= ?").run(nowIso, graceIso);
+      // Quietly expire stale past-due alerts so opening the app later never dumps all old notifications at once
+      db.prepare("UPDATE Notifications SET status = 'expired' WHERE status = 'pending' AND scheduled_for < ?").run(graceIso);
 
       // Sync daily dual-stage notifications for active users
       const users = db.prepare('SELECT id FROM Users').all();
@@ -245,7 +233,6 @@ export function startBackgroundScheduler() {
 
       // Check automated mentor report schedules
       const links = db.prepare("SELECT * FROM MentorLinks WHERE status = 'approved'").all();
-      const nowMs = Date.now();
       for (const link of links) {
         const lastMs = link.last_report_at ? new Date(link.last_report_at).getTime() : 0;
         const intervalHours = link.report_frequency === 'daily' ? 24 : link.report_frequency === 'monthly' ? 24 * 30 : 24 * 7;
@@ -258,6 +245,6 @@ export function startBackgroundScheduler() {
     }
   };
   tick();
-  schedulerTimer = setInterval(tick, 60 * 1000);
+  schedulerTimer = setInterval(tick, 15 * 1000);
   if (schedulerTimer.unref) schedulerTimer.unref();
 }
