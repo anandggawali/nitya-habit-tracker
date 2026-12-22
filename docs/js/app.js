@@ -19,6 +19,7 @@ import { renderInsightsView } from './views/insights.js';
 import { renderMentorView } from './views/mentor.js';
 import { renderSettingsView } from './views/settings.js';
 import {
+  renderApkModal,
   renderDoctorReportModal,
   renderGoalModal,
   renderHabitModal,
@@ -47,6 +48,28 @@ const toastRoot = document.getElementById('toast-root');
 
 let authMode = 'login';
 let authFeedback = {};
+let deferredInstallPrompt = null;
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+});
+
+function openApkModal() {
+  modalRoot.innerHTML = renderApkModal(Boolean(deferredInstallPrompt));
+  modalRoot.querySelectorAll('[data-close-modal]').forEach((el) =>
+    el.addEventListener('click', (e) => {
+      if (e.target === el || el.tagName === 'BUTTON') closeModal();
+    })
+  );
+  document.getElementById('btn-trigger-pwa-install')?.addEventListener('click', async () => {
+    if (!deferredInstallPrompt) return;
+    deferredInstallPrompt.prompt();
+    try { await deferredInstallPrompt.userChoice; } catch {}
+    deferredInstallPrompt = null;
+    closeModal();
+  });
+}
 
 function showToast(msg, iconName = 'check') {
   const el = document.createElement('div');
@@ -338,6 +361,9 @@ function wirePinInputs() {
 
 function bindAuthEvents() {
   wirePinInputs();
+  appEl.querySelectorAll('[data-open-apk]').forEach((btn) =>
+    btn.addEventListener('click', () => openApkModal())
+  );
   appEl.querySelectorAll('[data-lang]').forEach((btn) =>
     btn.addEventListener('click', () => switchLanguage(btn.dataset.lang))
   );
@@ -750,6 +776,9 @@ function showAppLock() {
 }
 
 function bindGlobalEvents() {
+  appEl.querySelectorAll('[data-open-apk]').forEach((btn) =>
+    btn.addEventListener('click', () => openApkModal())
+  );
   // Read-aloud speaker buttons on dashboard cards
   appEl.querySelectorAll('[data-speak-text]').forEach((btn) =>
     btn.addEventListener('click', () => speakReminder(btn.dataset.speakText))

@@ -92,6 +92,7 @@ export function renderDashboardView(data) {
           <button class="hero-btn" data-open-shade="1">${icon('bell', 15)} ${escapeHtml(t('dash.simulate_notif'))}</button>
           <button class="hero-btn" data-open-widget="1">${icon('clipboard', 15)} ${escapeHtml(t('widget.title'))}</button>
           <button class="hero-btn" data-open-add="1">${icon('plus', 15)} ${escapeHtml(t('nav.quick_add'))}</button>
+          <button class="hero-btn" data-open-apk="1">${icon('download', 15)} ${escapeHtml(t('apk.btn'))}</button>
           ${pendingMentorInvites > 0 ? `<button class="hero-btn" data-nav="mentor">${icon('users', 15)} ${pendingMentorInvites}</button>` : ''}
         </div>
       </div>

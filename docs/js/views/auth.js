@@ -151,6 +151,7 @@ export function renderAuthView(mode = 'login', feedback = {}) {
             <div class="demo-pills" style="grid-template-columns:1fr">
               <button type="button" class="btn btn-secondary btn-sm" data-demo-login="user">${icon('heart', 14)} ${escapeHtml(t('auth.demo_user'))}</button>
               <button type="button" class="btn btn-secondary btn-sm" data-demo-login="mentor">${icon('users', 14)} ${escapeHtml(t('auth.demo_mentor'))}</button>
+              <button type="button" class="btn btn-primary btn-sm" data-open-apk="1">${icon('download', 14)} ${escapeHtml(t('apk.btn'))}</button>
             </div>
           ` : ''}
         </div>

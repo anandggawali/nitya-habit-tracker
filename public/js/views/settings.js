@@ -99,6 +99,15 @@ export function renderSettingsView(user, sessions = [], currentTheme = 'light') 
       </div>
 
       <div style="display:flex;flex-direction:column;gap:18px">
+        <div class="card" style="border-left:4px solid var(--primary)">
+          <h3 class="card-title" style="margin-bottom:8px">${icon('download', 18)} ${escapeHtml(t('apk.title'))}</h3>
+          <p class="card-sub" style="margin-bottom:12px">${escapeHtml(t('apk.sub'))}</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <a class="btn btn-primary btn-sm" href="https://github.com/anandggawali/nitya-habit-tracker/releases/latest/download/nitya-habit-tracker.apk" target="_blank" rel="noopener noreferrer">${icon('download', 15)} ${escapeHtml(t('apk.download_btn'))}</a>
+            <button class="btn btn-secondary btn-sm" data-open-apk="1">${escapeHtml(t('apk.pwa_btn'))}</button>
+          </div>
+        </div>
+
         <div class="card">
           <h3 class="card-title" style="margin-bottom:10px">${icon('fingerprint', 18)} ${escapeHtml(t('bio.title'))}</h3>
           <p class="card-sub" style="margin-bottom:12px">${escapeHtml(t('bio.enable'))}</p>

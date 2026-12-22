@@ -349,7 +349,16 @@ export const TRANSLATIONS = {
     'offline.synced': 'Back online — {n} changes synced!',
     'notif.stage_refill': 'Smart Refill Alert',
     'notif.stage_escalation': 'Critical Escalation',
-    'notif.stage_cheer': 'Mentor Cheer'
+    'notif.stage_cheer': 'Mentor Cheer',
+    'apk.btn': 'Get App / APK',
+    'apk.title': 'Install Nitya on Mobile',
+    'apk.sub': 'Get full-screen mobile experience, faster check-ins, and native notification support.',
+    'apk.download_btn': 'Download Android APK',
+    'apk.download_note': 'Direct installable APK (v2.0.0) built via GitHub Actions. Allow "Install unknown apps" if prompted on Android.',
+    'apk.pwa_btn': 'Install Web App (Instant)',
+    'apk.pwa_note': 'Works on Android Chrome, Edge & Desktop — installs straight to your home screen with zero wait.',
+    'apk.ios_note': 'iPhone / iPad: Open in Safari → Share → Add to Home Screen.',
+    'apk.releases_link': 'View all releases'
   },
 
   hi: {
@@ -702,7 +711,16 @@ export const TRANSLATIONS = {
     'offline.synced': 'ऑनलाइन — {n} बदलाव सिंक हुए!',
     'notif.stage_refill': 'दवा रीफिल अलर्ट',
     'notif.stage_escalation': 'गंभीर सूचना',
-    'notif.stage_cheer': 'मेंटर प्रोत्साहन'
+    'notif.stage_cheer': 'मेंटर प्रोत्साहन',
+    'apk.btn': 'ऐप / APK डाउनलोड',
+    'apk.title': 'मोबाइल पर नित्य इंस्टॉल करें',
+    'apk.sub': 'फुल-स्क्रीन मोबाइल अनुभव, तेज़ चेक-इन और नोटिफिकेशन के लिए।',
+    'apk.download_btn': 'Android APK डाउनलोड करें',
+    'apk.download_note': 'GitHub Actions से तैयार APK (v2.0.0)। Android पर पूछने पर "Install unknown apps" अनुमति दें।',
+    'apk.pwa_btn': 'वेब ऐप इंस्टॉल करें (तुरंत)',
+    'apk.pwa_note': 'Android Chrome और Desktop पर बिना प्रतीक्षा के होम स्क्रीन पर जोड़ें।',
+    'apk.ios_note': 'iPhone / iPad: Safari में खोलें → Share → Add to Home Screen।',
+    'apk.releases_link': 'सभी रिलीज़ देखें'
   },
 
   mr: {
@@ -1055,6 +1073,15 @@ export const TRANSLATIONS = {
     'offline.synced': 'ऑनलाइन — {n} बदल सिंक झाले!',
     'notif.stage_refill': 'औषध रीफिल सूचना',
     'notif.stage_escalation': 'गंभीर सूचना',
-    'notif.stage_cheer': 'मेंटर प्रोत्साहन'
+    'notif.stage_cheer': 'मेंटर प्रोत्साहन',
+    'apk.btn': 'ॲप / APK डाउनलोड',
+    'apk.title': 'मोबाइलवर नित्य इंस्टॉल करा',
+    'apk.sub': 'फुल-स्क्रीन मोबाइल अनुभव, जलद चेक-इन आणि सूचनांसाठी.',
+    'apk.download_btn': 'Android APK डाउनलोड करा',
+    'apk.download_note': 'GitHub Actions द्वारे तयार APK (v2.0.0). Android वर विचारल्यास "Install unknown apps" परवानगी द्या.',
+    'apk.pwa_btn': 'वेब ॲप इंस्टॉल करा (लगेच)',
+    'apk.pwa_note': 'Android Chrome आणि Desktop वर थेट होम स्क्रीनवर जोडा.',
+    'apk.ios_note': 'iPhone / iPad: Safari मध्ये उघडा → Share → Add to Home Screen.',
+    'apk.releases_link': 'सर्व रिलीझ पहा'
   }
 };

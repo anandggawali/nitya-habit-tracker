@@ -568,3 +568,45 @@ export function renderLockOverlay() {
     </div>
   `;
 }
+
+// Install Mobile App / Download Android APK Modal
+export function renderApkModal(canInstallPwa = false) {
+  const apkUrl = 'https://github.com/anandggawali/nitya-habit-tracker/releases/latest/download/nitya-habit-tracker.apk';
+  const releasesUrl = 'https://github.com/anandggawali/nitya-habit-tracker/releases';
+  return `
+    <div class="modal-backdrop" data-close-modal="1">
+      <div class="modal" style="max-width:460px" role="dialog" aria-modal="true">
+        <div class="modal-header">
+          <div>
+            <h2>${escapeHtml(t('apk.title'))}</h2>
+            <p class="card-sub">${escapeHtml(t('apk.sub'))}</p>
+          </div>
+          <button class="icon-btn" data-close-modal="1">${icon('x', 20)}</button>
+        </div>
+
+        <div class="card" style="background:var(--primary-soft);border:1px solid rgba(15,118,110,0.2);padding:16px;margin-bottom:12px">
+          <strong style="font-size:15px;display:flex;align-items:center;gap:8px;margin-bottom:6px;color:var(--primary)">
+            ${icon('download', 18)} ${escapeHtml(t('apk.download_btn'))}
+          </strong>
+          <p class="card-sub" style="margin:0 0 12px">${escapeHtml(t('apk.download_note'))}</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <a class="btn btn-primary btn-sm" href="${apkUrl}" target="_blank" rel="noopener noreferrer">${icon('download', 15)} ${escapeHtml(t('apk.download_btn'))} (.apk)</a>
+            <a class="btn btn-secondary btn-sm" href="${releasesUrl}" target="_blank" rel="noopener noreferrer">${escapeHtml(t('apk.releases_link'))}</a>
+          </div>
+        </div>
+
+        <div class="card" style="padding:14px 16px;margin-bottom:12px">
+          <strong style="font-size:14px;display:block;margin-bottom:4px">${escapeHtml(t('apk.pwa_btn'))}</strong>
+          <p class="card-sub" style="margin:0 0 10px">${escapeHtml(t('apk.pwa_note'))}</p>
+          <button class="btn btn-secondary btn-sm btn-block" id="btn-trigger-pwa-install" ${canInstallPwa ? '' : 'disabled'}>
+            ${icon('sparkle', 15)} ${escapeHtml(canInstallPwa ? t('apk.pwa_btn') : 'Open in Chrome / Edge Menu → Install App')}
+          </button>
+        </div>
+
+        <div class="alert-box" style="background:var(--info-bg);color:var(--info);margin:0;font-size:12.5px">
+          ${escapeHtml(t('apk.ios_note'))}
+        </div>
+      </div>
+    </div>
+  `;
+}
