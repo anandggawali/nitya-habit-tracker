@@ -13,5 +13,10 @@
       "type": "image/svg+xml",
       "purpose": "any maskable"
     }
+  ],
+  "shortcuts": [
+    { "name": "Today's Widget", "short_name": "Widget", "url": "./?view=widget" },
+    { "name": "Quick Add Habit", "short_name": "Add", "url": "./?action=add" },
+    { "name": "Care & Mentor", "short_name": "Mentor", "url": "./?view=mentor" }
   ]
 }

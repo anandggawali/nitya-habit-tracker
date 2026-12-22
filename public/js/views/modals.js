@@ -2,15 +2,18 @@ import { escapeHtml, icon } from '../icons.js';
 import { getLang, t } from '../i18n.js';
 import { getNotificationPermission, buildTodayAlarmPlan, formatCountdown } from '../notifications.js';
 
-export function renderHabitModal(habit = null, goals = []) {
+export function renderHabitModal(habit = null, goals = [], allHabits = []) {
   const isEdit = Boolean(habit);
   const h = habit || {
     title: '', category: 'health', frequency: 'daily',
     daysOfWeek: [0, 1, 2, 3, 4, 5, 6], dayOfMonth: 1, timesOfDay: ['08:00'],
     preReminderMin: 10, postFollowupMin: 15, reminderEnabled: true,
-    isCritical: false, notes: '', goalId: ''
+    isCritical: false, shareWithMentor: true, anchorHabitId: '', notes: '', goalId: '',
+    inventory: { remainingCount: 30, lowStockThreshold: 5, unitLabel: 'tablets' }
   };
   const times = h.timesOfDay?.length ? h.timesOfDay : ['08:00'];
+  const inv = h.inventory || { remainingCount: 30, lowStockThreshold: 5, unitLabel: 'tablets' };
+  const stackOptions = (allHabits || []).filter((x) => x.id !== h.id);
 
   return `
     <div class="modal-backdrop" data-close-modal="1">
@@ -22,13 +25,18 @@ export function renderHabitModal(habit = null, goals = []) {
         <form id="habit-form" data-habit-id="${escapeHtml(h.id || '')}">
           <div class="field">
             <label>${escapeHtml(t('modal.title'))}</label>
-            <input name="title" class="input" required maxlength="120" value="${escapeHtml(h.title)}" placeholder="${escapeHtml(t('modal.title_ph'))}" />
+            <div style="display:flex;gap:8px;align-items:center">
+              <input id="habit-title-input" name="title" class="input" required maxlength="120" value="${escapeHtml(h.title)}" placeholder="${escapeHtml(t('modal.title_ph'))}" />
+              <button type="button" class="btn btn-secondary" id="btn-voice-habit" style="padding:0 12px;flex-shrink:0" title="${escapeHtml(t('voice.speak_habit'))}">
+                ${icon('mic', 18)}
+              </button>
+            </div>
           </div>
 
           <div class="form-row">
             <div class="field">
               <label>${escapeHtml(t('modal.category'))}</label>
-              <select name="category" class="select">
+              <select name="category" class="select" id="habit-cat-select">
                 ${['general', 'routine', 'medicine', 'health', 'diet'].map((c) => `
                   <option value="${c}" ${h.category === c ? 'selected' : ''}>${escapeHtml(t(`cat.${c}`))}</option>
                 `).join('')}
@@ -41,6 +49,24 @@ export function renderHabitModal(habit = null, goals = []) {
                   <option value="${f}" ${h.frequency === f ? 'selected' : ''}>${escapeHtml(t(`freq.${f}`))}</option>
                 `).join('')}
               </select>
+            </div>
+          </div>
+
+          <div id="med-inventory-wrap" style="border:1px solid var(--border);border-radius:14px;padding:12px;margin-bottom:14px;background:var(--bg);${h.category === 'medicine' ? '' : 'display:none'}">
+            <strong style="font-size:12.5px;display:block;margin-bottom:8px;color:var(--cat-medicine)">${icon('pill', 13)} Smart Refill Tracking</strong>
+            <div class="grid-3" style="gap:8px">
+              <div class="field" style="margin:0">
+                <label style="font-size:11.5px">${escapeHtml(t('inv.remaining'))}</label>
+                <input name="remainingCount" type="number" min="0" max="1000" class="input" style="min-height:38px" value="${inv.remainingCount ?? 30}" />
+              </div>
+              <div class="field" style="margin:0">
+                <label style="font-size:11.5px">${escapeHtml(t('inv.threshold'))}</label>
+                <input name="lowStockThreshold" type="number" min="1" max="100" class="input" style="min-height:38px" value="${inv.lowStockThreshold ?? 5}" />
+              </div>
+              <div class="field" style="margin:0">
+                <label style="font-size:11.5px">${escapeHtml(t('inv.unit'))}</label>
+                <input name="unitLabel" class="input" style="min-height:38px" value="${escapeHtml(inv.unitLabel || 'tablets')}" />
+              </div>
             </div>
           </div>
 
@@ -83,12 +109,21 @@ export function renderHabitModal(habit = null, goals = []) {
             </div>
           </div>
 
-          <div class="field">
-            <label>${escapeHtml(t('modal.goal_link'))}</label>
-            <select name="goalId" class="select">
-              <option value="">${escapeHtml(t('modal.no_goal'))}</option>
-              ${goals.map((g) => `<option value="${escapeHtml(g.id)}" ${h.goalId === g.id ? 'selected' : ''}>${escapeHtml(g.title)}</option>`).join('')}
-            </select>
+          <div class="form-row">
+            <div class="field">
+              <label>${escapeHtml(t('modal.goal_link'))}</label>
+              <select name="goalId" class="select">
+                <option value="">${escapeHtml(t('modal.no_goal'))}</option>
+                ${goals.map((g) => `<option value="${escapeHtml(g.id)}" ${h.goalId === g.id ? 'selected' : ''}>${escapeHtml(g.title)}</option>`).join('')}
+              </select>
+            </div>
+            <div class="field">
+              <label>${icon('link', 12)} ${escapeHtml(t('stack.label'))}</label>
+              <select name="anchorHabitId" class="select">
+                <option value="">${escapeHtml(t('stack.none'))}</option>
+                ${stackOptions.map((o) => `<option value="${escapeHtml(o.id)}" ${h.anchorHabitId === o.id ? 'selected' : ''}>${escapeHtml(o.title)}</option>`).join('')}
+              </select>
+            </div>
           </div>
 
           <div class="field">
@@ -103,6 +138,10 @@ export function renderHabitModal(habit = null, goals = []) {
           <label class="checkbox-row">
             <input type="checkbox" name="isCritical" ${h.isCritical ? 'checked' : ''} />
             <span>${escapeHtml(t('modal.critical'))}</span>
+          </label>
+          <label class="checkbox-row">
+            <input type="checkbox" name="shareWithMentor" ${h.shareWithMentor !== false ? 'checked' : ''} />
+            <span>${escapeHtml(t('privacy.share_habit'))}</span>
           </label>
 
           <div class="modal-footer">
@@ -274,17 +313,19 @@ export function renderNotificationShade(notifications = [], schedule = []) {
           ` : ringing.map((n) => `
             <div class="os-notif stage-${escapeHtml(n.stage)}">
               <div class="os-notif-top">
-                <span class="os-notif-app">${icon('bell', 13)} ${escapeHtml(t('app.name'))} · ${escapeHtml(t(`notif.stage_${n.stage}`))}</span>
-                <span>${escapeHtml(n.scheduled_time || '')}</span>
+                <span class="os-notif-app">${icon('bell', 13)} ${escapeHtml(t('app.name'))} · ${escapeHtml(t(`notif.stage_${n.stage}`) || n.stage)}</span>
+                <button class="icon-btn" style="width:26px;height:26px" data-speak-text="${escapeHtml(n.body)}" title="Read aloud">${icon('volume', 14)}</button>
               </div>
               <div class="os-notif-title">${escapeHtml(n.title)}</div>
               <div class="os-notif-body">${escapeHtml(n.body)}</div>
-              <div class="os-notif-actions">
-                <button class="os-act-btn done" data-notif-action="done" data-notif-id="${escapeHtml(n.id)}">✓ ${escapeHtml(t('notif.action_done'))}</button>
-                <button class="os-act-btn not_done" data-notif-action="not_done" data-notif-id="${escapeHtml(n.id)}">✕ ${escapeHtml(t('notif.action_not_done'))}</button>
-                <button class="os-act-btn snooze" data-notif-action="snooze" data-notif-id="${escapeHtml(n.id)}">⏱ ${escapeHtml(t('notif.action_snooze'))}</button>
-                <button class="os-act-btn" data-notif-action="skip" data-notif-id="${escapeHtml(n.id)}">${escapeHtml(t('notif.action_skip'))}</button>
-              </div>
+              ${(n.stage === 'pre' || n.stage === 'post') ? `
+                <div class="os-notif-actions">
+                  <button class="os-act-btn done" data-notif-action="done" data-notif-id="${escapeHtml(n.id)}">✓ ${escapeHtml(t('notif.action_done'))}</button>
+                  <button class="os-act-btn not_done" data-notif-action="not_done" data-notif-id="${escapeHtml(n.id)}">✕ ${escapeHtml(t('notif.action_not_done'))}</button>
+                  <button class="os-act-btn snooze" data-notif-action="snooze" data-notif-id="${escapeHtml(n.id)}">⏱ ${escapeHtml(t('notif.action_snooze'))}</button>
+                  <button class="os-act-btn" data-notif-action="skip" data-notif-id="${escapeHtml(n.id)}">${escapeHtml(t('notif.action_skip'))}</button>
+                </div>
+              ` : ''}
             </div>
           `).join('')}
 
@@ -378,6 +419,151 @@ export function renderReportModal(report) {
           <button class="btn btn-secondary" id="btn-print-report">${icon('printer', 16)} ${escapeHtml(t('mentor.print_report'))}</button>
           <button class="btn btn-primary" data-close-modal="1">Done</button>
         </div>
+      </div>
+    </div>
+  `;
+}
+
+// Quick Reason Tags Modal when marking Not Done
+export function renderReasonModal({ habitId, scheduledTime, logDate, notifId = '' }) {
+  const reasons = ['too_busy', 'forgot', 'unwell', 'out_of_stock'];
+  return `
+    <div class="modal-backdrop" data-close-modal="1">
+      <div class="modal" style="max-width:400px" role="dialog" aria-modal="true">
+        <div class="modal-header">
+          <h2>${escapeHtml(t('reason.title'))}</h2>
+          <button class="icon-btn" data-close-modal="1">${icon('x', 20)}</button>
+        </div>
+        <div class="grid-2" style="gap:10px;margin-bottom:14px">
+          ${reasons.map((r) => `
+            <button class="btn btn-secondary" data-pick-reason="${r}"
+              data-habit-id="${escapeHtml(habitId || '')}"
+              data-log-time="${escapeHtml(scheduledTime || '08:00')}"
+              data-log-date="${escapeHtml(logDate || '')}"
+              data-notif-id="${escapeHtml(notifId)}">
+              ${escapeHtml(t(`reason.${r}`))}
+            </button>
+          `).join('')}
+        </div>
+        <button class="btn btn-danger btn-block" data-pick-reason=""
+          data-habit-id="${escapeHtml(habitId || '')}"
+          data-log-time="${escapeHtml(scheduledTime || '08:00')}"
+          data-log-date="${escapeHtml(logDate || '')}"
+          data-notif-id="${escapeHtml(notifId)}">
+          ${escapeHtml(t('notif.action_not_done'))} (Skip reason)
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+// Doctor-Ready 1-Month / 3-Month Adherence PDF Report Modal
+export function renderDoctorReportModal(report) {
+  return `
+    <div class="modal-backdrop" data-close-modal="1">
+      <div class="modal modal-lg" role="dialog" aria-modal="true">
+        <div class="modal-header">
+          <div>
+            <h2>${escapeHtml(t('doctor.title'))}</h2>
+            <p class="card-sub">${escapeHtml(report.patientName)} (${escapeHtml(report.patientEmail)}) · ${escapeHtml(report.periodStart)} → ${escapeHtml(report.periodEnd)}</p>
+          </div>
+          <button class="icon-btn" data-close-modal="1">${icon('x', 20)}</button>
+        </div>
+
+        <div class="grid-3" style="margin-bottom:16px">
+          <div class="stat-card"><span class="stat-label">${escapeHtml(t('goals.consistency'))}</span><div class="stat-val" style="color:var(--primary)">${report.overallRate}%</div></div>
+          <div class="stat-card"><span class="stat-label">${escapeHtml(t('dash.streak'))}</span><div class="stat-val" style="color:#F97316">${report.currentStreak}d</div></div>
+          <div class="stat-card"><span class="stat-label">${escapeHtml(t('insights.best_streak'))}</span><div class="stat-val">${report.bestStreak}d</div></div>
+        </div>
+
+        <h4 style="margin:14px 0 8px">${escapeHtml(t('cat.medicine'))}</h4>
+        <div style="overflow-x:auto">
+          <table style="width:100%;border-collapse:collapse;font-size:13px">
+            <thead>
+              <tr style="border-bottom:2px solid var(--border);text-align:left">
+                <th style="padding:8px">Medicine</th>
+                <th style="padding:8px">Schedule</th>
+                <th style="padding:8px">Adherence</th>
+                <th style="padding:8px">Stock Left</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${(report.medicines || []).map((m) => `
+                <tr style="border-bottom:1px solid var(--border)">
+                  <td style="padding:8px"><strong>${escapeHtml(m.title)}</strong>${m.isCritical ? ' <span class="chip chip-critical">Critical</span>' : ''}</td>
+                  <td style="padding:8px">${escapeHtml((m.timesOfDay || []).join(', '))}</td>
+                  <td style="padding:8px"><strong>${m.adherenceRate}%</strong> (${m.doneCount}/${m.loggedCount})</td>
+                  <td style="padding:8px">${m.inventory ? `${m.inventory.remainingCount} ${escapeHtml(m.inventory.unitLabel)}` : '—'}</td>
+                </tr>
+              `).join('') || '<tr><td colspan="4" style="padding:10px;color:var(--text-muted)">No medicines recorded.</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+
+        <h4 style="margin:16px 0 8px">${escapeHtml(t('insights.missed_reasons'))}</h4>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">
+          ${(report.missedReasons || []).map((r) => `
+            <span class="chip chip-muted">${escapeHtml(t(`reason.${r.reason}`))}: <strong>${r.count} (${r.pct}%)</strong></span>
+          `).join('')}
+        </div>
+
+        <div class="modal-footer">
+          <button class="btn btn-secondary" id="btn-print-report">${icon('printer', 16)} ${escapeHtml(t('mentor.print_report'))}</button>
+          <button class="btn btn-primary" data-close-modal="1">Close</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+// Compact Home-Screen Widget Preview Modal (one-tap remaining habits!)
+export function renderWidgetModal(schedule = []) {
+  const remaining = schedule.filter((s) => s.status !== 'done' && s.status !== 'skipped');
+  return `
+    <div class="modal-backdrop" data-close-modal="1">
+      <div class="modal" style="max-width:380px;border-radius:28px" role="dialog" aria-modal="true">
+        <div class="modal-header" style="margin-bottom:10px">
+          <div>
+            <h2 style="font-size:17px">${escapeHtml(t('widget.title'))}</h2>
+            <p class="card-sub">${escapeHtml(t('widget.sub'))}</p>
+          </div>
+          <button class="icon-btn" data-close-modal="1">${icon('x', 20)}</button>
+        </div>
+        <div class="habit-list">
+          ${remaining.length === 0 ? `<div class="alert-box alert-success">${escapeHtml(t('dash.all_done_title'))}</div>` : remaining.map((item) => `
+            <div class="habit-row" style="padding:10px 12px;border-radius:16px">
+              <button class="habit-check" style="width:36px;height:36px;border-radius:11px"
+                data-widget-done="${escapeHtml(item.habitId)}"
+                data-log-time="${escapeHtml(item.scheduledTime)}"
+                data-log-date="${escapeHtml(item.logDate)}">${icon('check', 18)}</button>
+              <div class="habit-body">
+                <strong style="font-size:13.5px;display:block">${escapeHtml(item.title)}</strong>
+                <span style="font-size:11.5px;color:var(--text-muted)">${escapeHtml(item.scheduledTime)} · ${escapeHtml(t(`cat.${item.category}`))}</span>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+// Biometric App Lock Overlay (Fingerprint / Face ID + 6-digit PIN fallback)
+export function renderLockOverlay() {
+  return `
+    <div class="modal-backdrop" style="z-index:200;background:var(--bg)">
+      <div class="modal" style="max-width:380px;text-align:center;box-shadow:var(--shadow-lg)">
+        <div style="width:62px;height:62px;border-radius:20px;background:var(--primary-soft);color:var(--primary);display:grid;place-items:center;margin:0 auto 14px">
+          ${icon('fingerprint', 32)}
+        </div>
+        <h2 style="margin:0 0 6px;font-size:22px">${escapeHtml(t('bio.locked_title'))}</h2>
+        <p class="card-sub" style="margin-bottom:18px">${escapeHtml(t('bio.enable'))}</p>
+        <button class="btn btn-primary btn-block" id="btn-bio-unlock" style="margin-bottom:10px">
+          ${icon('fingerprint', 18)} ${escapeHtml(t('bio.unlock_btn'))}
+        </button>
+        <button class="btn btn-secondary btn-block" id="btn-bio-pin-fallback">
+          ${icon('lock', 16)} ${escapeHtml(t('bio.pin_fallback'))}
+        </button>
       </div>
     </div>
   `;

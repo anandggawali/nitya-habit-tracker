@@ -19,12 +19,26 @@ import { renderInsightsView } from './views/insights.js';
 import { renderMentorView } from './views/mentor.js';
 import { renderSettingsView } from './views/settings.js';
 import {
+  renderDoctorReportModal,
   renderGoalModal,
   renderHabitModal,
+  renderLockOverlay,
   renderNotificationShade,
   renderOnboardingModal,
-  renderReportModal
+  renderReasonModal,
+  renderReportModal,
+  renderWidgetModal
 } from './views/modals.js';
+import {
+  enrollBiometricLock,
+  flushOfflineQueue,
+  getQueuedCount,
+  isInQuietHours,
+  queueOfflineMutation,
+  speakReminder,
+  startVoiceInput,
+  verifyBiometricUnlock
+} from './features.js';
 
 const appEl = document.getElementById('app');
 const modalRoot = document.getElementById('modal-root');
@@ -453,12 +467,33 @@ function bindOnboardingEvents() {
 }
 
 function bindHabitModal(habit = null) {
-  modalRoot.innerHTML = renderHabitModal(habit, state.goals);
+  modalRoot.innerHTML = renderHabitModal(habit, state.goals, state.habits);
   modalRoot.querySelectorAll('[data-close-modal]').forEach((el) =>
     el.addEventListener('click', (e) => {
       if (e.target === el || el.tagName === 'BUTTON') closeModal();
     })
   );
+
+  // Voice-to-Log microphone button
+  const voiceBtn = document.getElementById('btn-voice-habit');
+  const titleInp = document.getElementById('habit-title-input');
+  voiceBtn?.addEventListener('click', () => {
+    voiceBtn.style.background = 'var(--danger-bg)';
+    voiceBtn.style.color = 'var(--danger)';
+    showToast(t('voice.listening'), 'mic');
+    startVoiceInput(
+      (spoken) => { if (titleInp) titleInp.value = spoken; },
+      (err) => showToast(String(err), 'x'),
+      () => { voiceBtn.style.background = ''; voiceBtn.style.color = ''; }
+    );
+  });
+
+  // Show/hide Medicine Inventory fields when category changes
+  const catSel = document.getElementById('habit-cat-select');
+  const invWrap = document.getElementById('med-inventory-wrap');
+  catSel?.addEventListener('change', () => {
+    if (invWrap) invWrap.style.display = catSel.value === 'medicine' ? '' : 'none';
+  });
 
   const freqSel = document.getElementById('habit-freq-select');
   const daysWrap = document.getElementById('habit-days-wrap');
@@ -510,9 +545,16 @@ function bindHabitModal(habit = null) {
       preReminderMin: Number(fd.get('preReminderMin')),
       postFollowupMin: Number(fd.get('postFollowupMin')),
       goalId: fd.get('goalId') || null,
+      anchorHabitId: fd.get('anchorHabitId') || null,
       notes: fd.get('notes'),
       reminderEnabled: Boolean(fd.get('reminderEnabled')),
-      isCritical: Boolean(fd.get('isCritical'))
+      isCritical: Boolean(fd.get('isCritical')),
+      shareWithMentor: Boolean(fd.get('shareWithMentor')),
+      ...(fd.get('category') === 'medicine' ? {
+        remainingCount: Number(fd.get('remainingCount') ?? 30),
+        lowStockThreshold: Number(fd.get('lowStockThreshold') ?? 5),
+        unitLabel: fd.get('unitLabel') || 'tablets'
+      } : {})
     };
     try {
       if (habitId) {
@@ -628,6 +670,9 @@ function bindShadeEvents() {
       simulateDualStageNotification('pre');
     }, 10_000);
   });
+  shadeRoot.querySelectorAll('[data-speak-text]').forEach((btn) =>
+    btn.addEventListener('click', () => speakReminder(btn.dataset.speakText))
+  );
   document.getElementById('btn-export-ics')?.addEventListener('click', () => {
     downloadAlarmCalendar(state.habits || []);
     showToast(t('notif.calendar_done'), 'calendar');
@@ -644,7 +689,169 @@ function bindShadeEvents() {
   });
 }
 
+function openReasonPicker({ habitId, scheduledTime, logDate, notifId = '' }) {
+  modalRoot.innerHTML = renderReasonModal({ habitId, scheduledTime, logDate, notifId });
+  modalRoot.querySelectorAll('[data-close-modal]').forEach((el) =>
+    el.addEventListener('click', (e) => {
+      if (e.target === el || el.tagName === 'BUTTON') closeModal();
+    })
+  );
+  modalRoot.querySelectorAll('[data-pick-reason]').forEach((btn) =>
+    btn.addEventListener('click', async () => {
+      const reason = btn.dataset.pickReason || '';
+      const payload = {
+        habitId: btn.dataset.habitId,
+        scheduledTime: btn.dataset.logTime,
+        logDate: btn.dataset.logDate,
+        status: 'not_done',
+        missReason: reason,
+        source: btn.dataset.notifId ? 'notification' : 'app'
+      };
+      closeModal();
+      try {
+        if (!navigator.onLine) {
+          queueOfflineMutation('/api/logs', { method: 'POST', body: payload });
+          showToast(t('offline.badge', { n: getQueuedCount() }), 'wifiOff');
+        } else {
+          await api('/api/logs', { method: 'POST', body: payload });
+        }
+        await refreshDashboard();
+        render();
+      } catch (err) {
+        showToast(err.message, 'x');
+      }
+    })
+  );
+}
+
+function showAppLock() {
+  modalRoot.innerHTML = renderLockOverlay();
+  document.getElementById('btn-bio-unlock')?.addEventListener('click', async () => {
+    const ok = await verifyBiometricUnlock(state.user?.biometricCredId);
+    if (ok) {
+      closeModal();
+      showToast('Unlocked!', 'check');
+    } else {
+      showToast('Use 6-digit PIN fallback to unlock', 'lock');
+    }
+  });
+  document.getElementById('btn-bio-pin-fallback')?.addEventListener('click', async () => {
+    const entered = prompt('Enter your 6-digit PIN to unlock Nitya:');
+    if (entered && /^\d{6}$/.test(entered.trim())) {
+      try {
+        await api('/api/auth/login', { method: 'POST', body: { email: state.user.email, pin: entered.trim() } });
+        closeModal();
+        showToast('Unlocked!', 'check');
+      } catch (err) {
+        showToast(err.message, 'x');
+      }
+    }
+  });
+}
+
 function bindGlobalEvents() {
+  // Read-aloud speaker buttons on dashboard cards
+  appEl.querySelectorAll('[data-speak-text]').forEach((btn) =>
+    btn.addEventListener('click', () => speakReminder(btn.dataset.speakText))
+  );
+  // Open Quick Reason Tags modal on Not Done
+  appEl.querySelectorAll('[data-open-reason]').forEach((btn) =>
+    btn.addEventListener('click', () =>
+      openReasonPicker({
+        habitId: btn.dataset.openReason,
+        scheduledTime: btn.dataset.logTime,
+        logDate: btn.dataset.logDate
+      })
+    )
+  );
+  // Smart Refill (+30) buttons
+  appEl.querySelectorAll('[data-refill-habit]').forEach((btn) =>
+    btn.addEventListener('click', async () => {
+      await api(`/api/habits/${encodeURIComponent(btn.dataset.refillHabit)}/refill`, { method: 'POST', body: { addCount: 30 } });
+      showToast(t('inv.refill_done'), 'pill');
+      await loadRouteData(state.route);
+      render();
+    })
+  );
+  // Home Screen Widget preview modal
+  appEl.querySelectorAll('[data-open-widget]').forEach((btn) =>
+    btn.addEventListener('click', async () => {
+      if (!state.dashboard) await refreshDashboard().catch(() => {});
+      modalRoot.innerHTML = renderWidgetModal(state.dashboard?.schedule || []);
+      modalRoot.querySelectorAll('[data-close-modal]').forEach((el) =>
+        el.addEventListener('click', (e) => {
+          if (e.target === el || el.tagName === 'BUTTON') closeModal();
+        })
+      );
+      modalRoot.querySelectorAll('[data-widget-done]').forEach((wb) =>
+        wb.addEventListener('click', async () => {
+          await api('/api/logs', {
+            method: 'POST',
+            body: { habitId: wb.dataset.widgetDone, scheduledTime: wb.dataset.logTime, logDate: wb.dataset.logDate, status: 'done', source: 'widget' }
+          });
+          await refreshDashboard();
+          render();
+          modalRoot.innerHTML = renderWidgetModal(state.dashboard?.schedule || []);
+        })
+      );
+    })
+  );
+  // Doctor-Ready 1-Month / 3-Month PDF Report
+  appEl.querySelectorAll('[data-open-doctor-report]').forEach((btn) =>
+    btn.addEventListener('click', async () => {
+      const days = btn.dataset.openDoctorReport || '30';
+      const u = btn.dataset.doctorUser ? `&userId=${encodeURIComponent(btn.dataset.doctorUser)}` : '';
+      try {
+        const res = await api(`/api/reports/doctor?days=${days}${u}`);
+        modalRoot.innerHTML = renderDoctorReportModal(res.report);
+        modalRoot.querySelectorAll('[data-close-modal]').forEach((el) =>
+          el.addEventListener('click', (e) => {
+            if (e.target === el || el.tagName === 'BUTTON') closeModal();
+          })
+        );
+        document.getElementById('btn-print-report')?.addEventListener('click', () => window.print());
+      } catch (err) {
+        showToast(err.message, 'x');
+      }
+    })
+  );
+  // Smart Rescheduling Suggestions
+  appEl.querySelectorAll('[data-reschedule-habit]').forEach((btn) =>
+    btn.addEventListener('click', async () => {
+      const newTime = btn.dataset.newTime;
+      await api(`/api/habits/${encodeURIComponent(btn.dataset.rescheduleHabit)}`, { method: 'PATCH', body: { timesOfDay: [newTime] } });
+      showToast(t('insights.rescheduled', { time: newTime }), 'clock');
+      await loadRouteData(state.route);
+      render();
+    })
+  );
+  // Two-Way Encouragement: Mentor Cheers
+  appEl.querySelectorAll('[data-send-cheer]').forEach((btn) =>
+    btn.addEventListener('click', async () => {
+      await api(`/api/mentors/${encodeURIComponent(btn.dataset.linkId)}/cheer`, { method: 'POST', body: { cheerKey: btn.dataset.sendCheer } });
+      showToast(t('cheer.sent'), 'heart');
+    })
+  );
+  // Streak Freeze / Sick Day Mode
+  appEl.querySelectorAll('#btn-freeze-streak').forEach((btn) =>
+    btn.addEventListener('click', async () => {
+      const tmr = new Date(); tmr.setDate(tmr.getDate() + 1);
+      const res = await api('/api/settings', { method: 'PATCH', body: { streakFreezeUntil: tmr.toISOString().slice(0, 10), streakFreezeReason: 'Sick day / Rest' } });
+      state.user = res.user;
+      showToast(t('freeze.active', { date: res.user.streakFreezeUntil }), 'snowflake');
+      await loadRouteData(state.route);
+      render();
+    })
+  );
+  appEl.querySelectorAll('#btn-clear-freeze').forEach((btn) =>
+    btn.addEventListener('click', async () => {
+      const res = await api('/api/settings', { method: 'PATCH', body: { streakFreezeUntil: null, streakFreezeReason: '' } });
+      state.user = res.user;
+      await loadRouteData(state.route);
+      render();
+    })
+  );
+
   appEl.querySelectorAll('[data-nav]').forEach((btn) =>
     btn.addEventListener('click', () => navigate(btn.dataset.nav))
   );
@@ -937,6 +1144,11 @@ function bindGlobalEvents() {
         name: fd.get('name'),
         defaultPreReminderMin: Number(fd.get('defaultPreReminderMin')),
         defaultPostFollowupMin: Number(fd.get('defaultPostFollowupMin')),
+        quietHoursEnabled: Boolean(fd.get('quietHoursEnabled')),
+        quietStart: fd.get('quietStart') || '22:30',
+        quietEnd: fd.get('quietEnd') || '06:30',
+        criticalBypassQuiet: Boolean(fd.get('criticalBypassQuiet')),
+        voiceReadAloud: Boolean(fd.get('voiceReadAloud')),
         shareMedicineDetails: Boolean(fd.get('shareMedicineDetails')),
         shareHealthNotes: Boolean(fd.get('shareHealthNotes'))
       }
@@ -944,6 +1156,31 @@ function bindGlobalEvents() {
     state.user = res.user;
     showToast(t('settings.saved'));
     render();
+  });
+  document.getElementById('btn-toggle-biometric')?.addEventListener('click', async () => {
+    if (state.user.biometricEnabled) {
+      const res = await api('/api/settings', { method: 'PATCH', body: { biometricEnabled: false, biometricCredId: null } });
+      state.user = res.user;
+      showToast('Biometric lock disabled', 'lock');
+      render();
+    } else {
+      const enroll = await enrollBiometricLock(state.user);
+      const res = await api('/api/settings', { method: 'PATCH', body: { biometricEnabled: true, biometricCredId: enroll.credId } });
+      state.user = res.user;
+      showToast(enroll.supported ? 'Biometric Lock Enabled!' : 'PIN App Lock Enabled (fallback)', 'fingerprint');
+      render();
+    }
+  });
+  document.getElementById('btn-lock-now')?.addEventListener('click', () => showAppLock());
+  document.getElementById('btn-export-json')?.addEventListener('click', async () => {
+    const data = { exportedAt: new Date().toISOString(), profile: state.user, habits: state.habits, goals: state.goals };
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'nitya-data-export.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast('Exported JSON!', 'download');
   });
   document.getElementById('btn-enable-push')?.addEventListener('click', async () => {
     const p = await requestBrowserNotifications();
@@ -991,10 +1228,23 @@ async function bootstrap() {
   appEl.classList.remove('app-loading');
   render();
 
-  // Start strict exact-time notification alarm loop (rings ONLY at each habit's exact scheduled time!)
+  // Offline-first automatic sync listener
+  window.addEventListener('online', async () => {
+    const n = await flushOfflineQueue();
+    if (n > 0) {
+      showToast(t('offline.synced', { n }), 'check');
+      if (state.user) { await refreshDashboard(); render(); }
+    }
+  });
+
+  // Start strict exact-time notification alarm loop (respects Quiet Hours + Critical Bypass + Voice Read-Aloud!)
   startExactTimeAlarmLoop(
     () => (state.user ? state.dashboard?.schedule || [] : []),
     async (slot) => {
+      const schedItem = (state.dashboard?.schedule || []).find((x) => x.habitId === slot.habitId);
+      if (isInQuietHours(state.user) && !(state.user?.criticalBypassQuiet && schedItem?.isCritical)) {
+        return; // Muted during Quiet Hours unless Critical bypass is enabled!
+      }
       try {
         const res = await api('/api/notifications/simulate', {
           method: 'POST',
@@ -1003,16 +1253,27 @@ async function bootstrap() {
         const notif = res.notification;
         state.notifications = [notif, ...(state.notifications || [])];
         await showOsNotification(notif);
+        if (state.user?.voiceReadAloud) speakReminder(notif.body);
         showToast(`${slot.habitTitle} — ${t(`notif.stage_${slot.stage}`)}`, 'bell');
         render();
       } catch {
         const fallback = { id: slot.key, title: slot.title, body: slot.body, stage: slot.stage, habit_id: slot.habitId, scheduled_time: slot.scheduledTime, status: 'delivered' };
         state.notifications = [fallback, ...(state.notifications || [])];
         await showOsNotification(fallback);
+        if (state.user?.voiceReadAloud) speakReminder(fallback.body);
         render();
       }
     }
   );
+  // Check PWA shortcut query params (?view=widget or ?action=add)
+  const sp = new URLSearchParams(window.location.search);
+  if (state.user && sp.get('view') === 'widget') {
+    modalRoot.innerHTML = renderWidgetModal(state.dashboard?.schedule || []);
+  } else if (state.user && sp.get('action') === 'add') {
+    bindHabitModal(null);
+  }
+  // Prompt biometric lock if enabled
+  if (state.user?.biometricEnabled) showAppLock();
   // Unlock Web Audio chime cleanly on first user interaction
   document.addEventListener('pointerdown', unlockAudio, { once: true });
 }

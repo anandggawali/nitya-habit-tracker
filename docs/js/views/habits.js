@@ -59,11 +59,14 @@ export function renderHabitsView(habits, templates, { filter = 'all', search = '
               <span class="chip chip-${escapeHtml(h.category)}">${escapeHtml(t(`cat.${h.category}`))}</span>
               <span class="chip chip-muted">${escapeHtml(t(`freq.${h.frequency}`))}</span>
               ${h.isCritical ? `<span class="chip chip-critical">${escapeHtml(t('dash.critical_med'))}</span>` : ''}
+              ${h.shareWithMentor === false ? `<span class="chip chip-muted">${icon('eyeOff', 11)} ${escapeHtml(t('privacy.private_badge'))}</span>` : ''}
+              ${h.inventory ? `<span class="chip ${h.inventory.lowStock ? 'chip-warning' : 'chip-muted'}">${escapeHtml(t('inv.left', { n: h.inventory.remainingCount, unit: h.inventory.unitLabel }))}</span>` : ''}
               ${h.status === 'paused' ? `<span class="chip chip-warning">${escapeHtml(t('status.paused'))}</span>` : ''}
               ${h.encrypted ? `<span class="chip chip-success" title="AES-256-GCM encrypted at rest">${icon('lock', 11)} E2E</span>` : ''}
             </div>
             <div class="habit-meta">
               <span>${icon('clock', 13)} ${h.timesOfDay.map(escapeHtml).join(', ')}</span>
+              ${h.anchorHabitId ? `<span>${icon('link', 12)} ${escapeHtml(t('stack.after', { title: (habits.find((x) => x.id === h.anchorHabitId)?.title || 'Routine') }))}</span>` : ''}
               <span>${icon('bell', 13)} ${escapeHtml(t('habits.reminder_info', { pre: h.preReminderMin, post: h.postFollowupMin }))}</span>
               ${h.frequency === 'custom' || h.frequency === 'weekly'
                 ? `<span>${h.daysOfWeek.map((d) => escapeHtml(t(`day.${d}`))).join(', ')}</span>`
@@ -71,7 +74,8 @@ export function renderHabitsView(habits, templates, { filter = 'all', search = '
             </div>
             ${h.notes ? `<div style="font-size:12.5px;color:var(--text-secondary);margin-top:5px">${escapeHtml(h.notes)}</div>` : ''}
           </div>
-          <div class="habit-actions">
+          <div class="habit-actions" style="flex-wrap:wrap">
+            ${h.category === 'medicine' ? `<button class="btn btn-secondary btn-sm" data-refill-habit="${escapeHtml(h.id)}">${escapeHtml(t('inv.refill_btn'))}</button>` : ''}
             <button class="icon-btn" data-edit-habit="${escapeHtml(h.id)}" title="${escapeHtml(t('habits.edit'))}">${icon('edit', 17)}</button>
             <button class="icon-btn" data-toggle-pause="${escapeHtml(h.id)}" data-next-status="${h.status === 'paused' ? 'active' : 'paused'}" title="${escapeHtml(h.status === 'paused' ? t('habits.resume') : t('habits.pause'))}">
               ${icon(h.status === 'paused' ? 'play' : 'pause', 17)}

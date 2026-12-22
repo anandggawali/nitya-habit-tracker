@@ -30,10 +30,27 @@ const CATEGORY_COLORS = {
   diet: '#D97706'
 };
 
+const MISS_REASONS = new Set(['too_busy', 'forgot', 'unwell', 'out_of_stock', '']);
+
+function getInventoryForHabit(db, habitId) {
+  const inv = db.prepare('SELECT remaining_count, low_stock_threshold, unit_label, last_refill_at FROM MedicineInventory WHERE habit_id = ?').get(habitId);
+  if (!inv) return null;
+  return {
+    remainingCount: inv.remaining_count,
+    lowStockThreshold: inv.low_stock_threshold,
+    unitLabel: inv.unit_label,
+    lastRefillAt: inv.last_refill_at,
+    lowStock: inv.remaining_count <= inv.low_stock_threshold
+  };
+}
+
 function serializeHabit(row) {
+  const database = getDb();
+  const inv = row.category === 'medicine' ? getInventoryForHabit(database, row.id) : null;
   return {
     id: row.id,
     goalId: row.goal_id,
+    anchorHabitId: row.anchor_habit_id || null,
     title: row.title,
     category: row.category,
     notes: decryptField(row.notes_enc),
@@ -46,6 +63,8 @@ function serializeHabit(row) {
     postFollowupMin: row.post_followup_min,
     reminderEnabled: Boolean(row.reminder_enabled),
     isCritical: Boolean(row.is_critical),
+    shareWithMentor: row.share_with_mentor !== undefined ? Boolean(row.share_with_mentor) : true,
+    inventory: inv,
     status: row.status,
     color: row.color || CATEGORY_COLORS[row.category] || '#0F766E',
     icon: row.icon || 'check',
@@ -73,30 +92,80 @@ function serializeGoal(row, userId) {
   };
 }
 
-function upsertHabitLog(db, { userId, habitId, logDate, scheduledTime, status, source = 'app', note = '' }) {
+function upsertHabitLog(db, { userId, habitId, logDate, scheduledTime, status, missReason = '', source = 'app', note = '' }) {
   const nowIso = new Date().toISOString();
   const completedAt = status === 'done' ? nowIso : null;
   const noteEnc = note ? encryptField(note) : '';
+  const cleanReason = status === 'not_done' && MISS_REASONS.has(missReason) ? missReason : '';
 
   const existing = db.prepare(
-    'SELECT id FROM HabitLogs WHERE habit_id = ? AND log_date = ? AND scheduled_time = ?'
+    'SELECT id, status FROM HabitLogs WHERE habit_id = ? AND log_date = ? AND scheduled_time = ?'
   ).get(habitId, logDate, scheduledTime);
+  const prevStatus = existing?.status || null;
 
+  let logId;
   if (existing) {
     db.prepare(`
-      UPDATE HabitLogs SET status = ?, source = ?, completed_at = ?, updated_at = ?,
+      UPDATE HabitLogs SET status = ?, miss_reason = ?, source = ?, completed_at = ?, updated_at = ?,
         note_enc = CASE WHEN ? != '' THEN ? ELSE note_enc END
       WHERE id = ?
-    `).run(status, source, completedAt, nowIso, noteEnc, noteEnc, existing.id);
-    return existing.id;
+    `).run(status, cleanReason, source, completedAt, nowIso, noteEnc, noteEnc, existing.id);
+    logId = existing.id;
+  } else {
+    logId = generateId('log');
+    db.prepare(`
+      INSERT INTO HabitLogs (id, habit_id, user_id, log_date, scheduled_time, status, miss_reason, source, note_enc, completed_at, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(logId, habitId, userId, logDate, scheduledTime, status, cleanReason, source, noteEnc, completedAt, nowIso, nowIso);
   }
 
-  const id = generateId('log');
-  db.prepare(`
-    INSERT INTO HabitLogs (id, habit_id, user_id, log_date, scheduled_time, status, source, note_enc, completed_at, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(id, habitId, userId, logDate, scheduledTime, status, source, noteEnc, completedAt, nowIso, nowIso);
-  return id;
+  // Smart Refill Inventory auto-decrement / restore on medicine logs
+  if (prevStatus !== status) {
+    const inv = db.prepare('SELECT * FROM MedicineInventory WHERE habit_id = ? AND user_id = ?').get(habitId, userId);
+    if (inv) {
+      let nextCount = inv.remaining_count;
+      if (status === 'done' && prevStatus !== 'done') nextCount = Math.max(0, inv.remaining_count - 1);
+      else if (prevStatus === 'done' && status !== 'done') nextCount = inv.remaining_count + 1;
+      if (nextCount !== inv.remaining_count) {
+        db.prepare('UPDATE MedicineInventory SET remaining_count = ?, updated_at = ? WHERE id = ?').run(nextCount, nowIso, inv.id);
+        if (nextCount <= inv.low_stock_threshold) {
+          const habit = db.prepare('SELECT title, share_with_mentor FROM Habits WHERE id = ?').get(habitId);
+          db.prepare(`
+            INSERT INTO Notifications (id, user_id, habit_id, stage, title, body, scheduled_for, status, created_at)
+            VALUES (?, ?, ?, 'refill', 'Refill Soon', ?, ?, 'delivered', ?)
+          `).run(generateId('ntf'), userId, habitId, `${habit?.title || 'Medicine'} — only ${nextCount} ${inv.unit_label} left!`, nowIso, nowIso);
+          if (habit?.share_with_mentor) {
+            const links = db.prepare("SELECT mentor_id FROM MentorLinks WHERE dependent_id = ? AND status = 'approved' AND share_medicines = 1 AND mentor_id IS NOT NULL").all(userId);
+            const user = db.prepare('SELECT name FROM Users WHERE id = ?').get(userId);
+            for (const l of links) {
+              db.prepare(`
+                INSERT INTO Notifications (id, user_id, habit_id, stage, title, body, scheduled_for, status, created_at)
+                VALUES (?, ?, ?, 'refill', 'Refill Alert', ?, ?, 'delivered', ?)
+              `).run(generateId('ntf'), l.mentor_id, habitId, `${user?.name || 'Dependent'}: ${habit.title} has only ${nextCount} ${inv.unit_label} left.`, nowIso, nowIso);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // Critical Task Escalation: instant alert to approved mentor if critical shared habit is Not Done!
+  if (status === 'not_done') {
+    const habit = db.prepare('SELECT title, is_critical, share_with_mentor FROM Habits WHERE id = ? AND user_id = ?').get(habitId, userId);
+    if (habit && habit.is_critical && habit.share_with_mentor) {
+      const user = db.prepare('SELECT name FROM Users WHERE id = ?').get(userId);
+      const links = db.prepare("SELECT mentor_id FROM MentorLinks WHERE dependent_id = ? AND status = 'approved' AND mentor_id IS NOT NULL").all(userId);
+      const reasonSuffix = cleanReason ? ` (${cleanReason.replace('_', ' ')})` : '';
+      for (const l of links) {
+        db.prepare(`
+          INSERT INTO Notifications (id, user_id, habit_id, stage, title, body, scheduled_for, status, created_at)
+          VALUES (?, ?, ?, 'escalation', 'Critical Task Missed', ?, ?, 'delivered', ?)
+        `).run(generateId('ntf'), l.mentor_id, habitId, `${user?.name || 'Dependent'} marked "${habit.title}" (${scheduledTime}) Not Done${reasonSuffix}.`, nowIso, nowIso);
+      }
+    }
+  }
+
+  return logId;
 }
 
 export async function handleApiRoute(req, res, urlObj) {
@@ -152,6 +221,10 @@ export async function handleApiRoute(req, res, urlObj) {
           icon: h.icon,
           color: h.color,
           isCritical: Boolean(h.is_critical),
+          anchorHabitId: h.anchor_habit_id || null,
+          anchorHabitTitle: h.anchor_habit_id ? (habitsRaw.find((x) => x.id === h.anchor_habit_id)?.title || null) : null,
+          shareWithMentor: h.share_with_mentor !== undefined ? Boolean(h.share_with_mentor) : true,
+          inventory: h.category === 'medicine' ? getInventoryForHabit(db, h.id) : null,
           notes: decryptField(h.notes_enc),
           preReminderMin: h.pre_reminder_min,
           postFollowupMin: h.post_followup_min,
@@ -159,6 +232,7 @@ export async function handleApiRoute(req, res, urlObj) {
           scheduledTime: tm,
           logDate: targetDate,
           status: log?.status || 'pending',
+          missReason: log?.miss_reason || '',
           source: log?.source || null,
           completedAt: log?.completed_at || null
         });
@@ -216,6 +290,8 @@ export async function handleApiRoute(req, res, urlObj) {
     const postMin = clampInt(body.postFollowupMin, 10, 15, auth.user.default_post_followup_min ?? 15);
     const reminderEnabled = body.reminderEnabled === false ? 0 : 1;
     const isCritical = body.isCritical ? 1 : 0;
+    const shareWithMentor = body.shareWithMentor === false ? 0 : 1;
+    const anchorHabitId = body.anchorHabitId ? String(body.anchorHabitId) : null;
     const notes = String(body.notes || '').trim().slice(0, 1000);
     const goalId = body.goalId ? String(body.goalId) : null;
     if (goalId) {
@@ -231,20 +307,30 @@ export async function handleApiRoute(req, res, urlObj) {
     const now = new Date().toISOString();
     db.prepare(`
       INSERT INTO Habits (
-        id, user_id, goal_id, title, category, notes_enc, frequency, days_of_week, day_of_month,
-        times_of_day, pre_reminder_min, post_followup_min, reminder_enabled, is_critical,
+        id, user_id, goal_id, anchor_habit_id, title, category, notes_enc, frequency, days_of_week, day_of_month,
+        times_of_day, pre_reminder_min, post_followup_min, reminder_enabled, is_critical, share_with_mentor,
         status, color, icon, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?)
     `).run(
-      id, userId, goalId, title, category, encryptField(notes), frequency,
+      id, userId, goalId, anchorHabitId, title, category, encryptField(notes), frequency,
       JSON.stringify(daysOfWeek.length ? daysOfWeek : [0, 1, 2, 3, 4, 5, 6]),
-      dayOfMonth, JSON.stringify(timesOfDay), preMin, postMin, reminderEnabled, isCritical,
+      dayOfMonth, JSON.stringify(timesOfDay), preMin, postMin, reminderEnabled, isCritical, shareWithMentor,
       color, icon, now, now
     );
 
+    if (category === 'medicine') {
+      const remaining = clampInt(body.remainingCount, 0, 1000, 30);
+      const threshold = clampInt(body.lowStockThreshold, 1, 100, 5);
+      const unitLabel = String(body.unitLabel || 'tablets').slice(0, 20);
+      db.prepare(`
+        INSERT OR REPLACE INTO MedicineInventory (id, habit_id, user_id, remaining_count, low_stock_threshold, unit_label, last_refill_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(generateId('inv'), id, userId, remaining, threshold, unitLabel, now, now);
+    }
+
     syncDualStageNotificationsForUser(userId);
     const created = db.prepare('SELECT * FROM Habits WHERE id = ?').get(id);
-    return sendJson(res, 201, { habit: serializeHabit(created) });
+    return sendJson(res, 201, { habit: serializeHabit(created, db) });
   }
 
   const habitMatch = pathname.match(/^\/api\/habits\/([^/]+)$/);
@@ -270,6 +356,8 @@ export async function handleApiRoute(req, res, urlObj) {
       const postMin = body.postFollowupMin !== undefined ? clampInt(body.postFollowupMin, 10, 15, existing.post_followup_min) : existing.post_followup_min;
       const reminderEnabled = body.reminderEnabled !== undefined ? (body.reminderEnabled ? 1 : 0) : existing.reminder_enabled;
       const isCritical = body.isCritical !== undefined ? (body.isCritical ? 1 : 0) : existing.is_critical;
+      const shareWithMentor = body.shareWithMentor !== undefined ? (body.shareWithMentor ? 1 : 0) : existing.share_with_mentor;
+      const anchorHabitId = body.anchorHabitId !== undefined ? (body.anchorHabitId ? String(body.anchorHabitId) : null) : existing.anchor_habit_id;
       const status = body.status === 'paused' || body.status === 'active' ? body.status : existing.status;
       const notesEnc = body.notes !== undefined ? encryptField(String(body.notes).trim().slice(0, 1000)) : existing.notes_enc;
       const color = typeof body.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(body.color) ? body.color : existing.color;
@@ -286,25 +374,61 @@ export async function handleApiRoute(req, res, urlObj) {
 
       db.prepare(`
         UPDATE Habits SET
-          goal_id = ?, title = ?, category = ?, notes_enc = ?, frequency = ?, days_of_week = ?,
+          goal_id = ?, anchor_habit_id = ?, title = ?, category = ?, notes_enc = ?, frequency = ?, days_of_week = ?,
           day_of_month = ?, times_of_day = ?, pre_reminder_min = ?, post_followup_min = ?,
-          reminder_enabled = ?, is_critical = ?, status = ?, color = ?, icon = ?, updated_at = ?
+          reminder_enabled = ?, is_critical = ?, share_with_mentor = ?, status = ?, color = ?, icon = ?, updated_at = ?
         WHERE id = ? AND user_id = ?
       `).run(
-        goalId, title, category, notesEnc, frequency, daysOfWeek, dayOfMonth, timesOfDay,
-        preMin, postMin, reminderEnabled, isCritical, status, color, icon,
+        goalId, anchorHabitId, title, category, notesEnc, frequency, daysOfWeek, dayOfMonth, timesOfDay,
+        preMin, postMin, reminderEnabled, isCritical, shareWithMentor, status, color, icon,
         new Date().toISOString(), habitId, userId
       );
 
+      if (category === 'medicine' && body.remainingCount !== undefined) {
+        const now = new Date().toISOString();
+        const remaining = clampInt(body.remainingCount, 0, 1000, 30);
+        const threshold = clampInt(body.lowStockThreshold, 1, 100, 5);
+        const unitLabel = String(body.unitLabel || 'tablets').slice(0, 20);
+        const hasInv = db.prepare('SELECT id FROM MedicineInventory WHERE habit_id = ?').get(habitId);
+        if (hasInv) {
+          db.prepare('UPDATE MedicineInventory SET remaining_count = ?, low_stock_threshold = ?, unit_label = ?, updated_at = ? WHERE id = ?')
+            .run(remaining, threshold, unitLabel, now, hasInv.id);
+        } else {
+          db.prepare('INSERT INTO MedicineInventory (id, habit_id, user_id, remaining_count, low_stock_threshold, unit_label, last_refill_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+            .run(generateId('inv'), habitId, userId, remaining, threshold, unitLabel, now, now);
+        }
+      }
+
       syncDualStageNotificationsForUser(userId);
       const updated = db.prepare('SELECT * FROM Habits WHERE id = ?').get(habitId);
-      return sendJson(res, 200, { habit: serializeHabit(updated) });
+      return sendJson(res, 200, { habit: serializeHabit(updated, db) });
     }
 
     if (req.method === 'DELETE') {
       db.prepare('DELETE FROM Habits WHERE id = ? AND user_id = ?').run(habitId, userId);
       return sendJson(res, 200, { ok: true });
     }
+  }
+
+  // POST /api/habits/:id/refill — Smart Refill restock endpoint
+  const refillMatch = pathname.match(/^\/api\/habits\/([^/]+)\/refill$/);
+  if (req.method === 'POST' && refillMatch) {
+    const habitId = decodeURIComponent(refillMatch[1]);
+    const habit = db.prepare('SELECT * FROM Habits WHERE id = ? AND user_id = ?').get(habitId, userId);
+    if (!habit) return sendError(res, 404, 'Habit not found', 'NOT_FOUND');
+    const body = await readJsonBody(req);
+    const addCount = clampInt(body.addCount, 1, 500, 30);
+    const now = new Date().toISOString();
+    const inv = db.prepare('SELECT * FROM MedicineInventory WHERE habit_id = ?').get(habitId);
+    if (inv) {
+      db.prepare('UPDATE MedicineInventory SET remaining_count = remaining_count + ?, last_refill_at = ?, updated_at = ? WHERE id = ?')
+        .run(addCount, now, now, inv.id);
+    } else {
+      db.prepare('INSERT INTO MedicineInventory (id, habit_id, user_id, remaining_count, low_stock_threshold, unit_label, last_refill_at, updated_at) VALUES (?, ?, ?, ?, 5, ?, ?, ?)')
+        .run(generateId('inv'), habitId, userId, addCount, 'tablets', now, now);
+    }
+    const updated = db.prepare('SELECT * FROM Habits WHERE id = ?').get(habitId);
+    return sendJson(res, 200, { habit: serializeHabit(updated, db) });
   }
 
   // ---------------- HABIT LOGGING ----------------
@@ -319,10 +443,11 @@ export async function handleApiRoute(req, res, urlObj) {
 
     const logDate = isValidDate(body.logDate) ? body.logDate : todayIso();
     const scheduledTime = isValidTime(body.scheduledTime) ? body.scheduledTime : '08:00';
-    const source = ['app', 'notification', 'quick_add'].includes(body.source) ? body.source : 'app';
+    const source = ['app', 'notification', 'quick_add', 'widget', 'offline'].includes(body.source) ? body.source : 'app';
+    const missReason = MISS_REASONS.has(String(body.missReason || '')) ? String(body.missReason || '') : '';
     const note = String(body.note || '').trim().slice(0, 500);
 
-    const logId = upsertHabitLog(db, { userId, habitId, logDate, scheduledTime, status, source, note });
+    const logId = upsertHabitLog(db, { userId, habitId, logDate, scheduledTime, status, missReason, source, note });
 
     // Mark any pending notification for this habit+date+time as actioned
     db.prepare(`
@@ -704,6 +829,78 @@ export async function handleApiRoute(req, res, urlObj) {
     return sendJson(res, 201, { report });
   }
 
+  // Two-Way Encouragement: Mentor sends a one-tap cheer directly to dependent's phone
+  const cheerMatch = pathname.match(/^\/api\/mentors\/([^/]+)\/cheer$/);
+  if (req.method === 'POST' && cheerMatch) {
+    const linkId = decodeURIComponent(cheerMatch[1]);
+    const link = db.prepare('SELECT * FROM MentorLinks WHERE id = ? AND status = \'approved\'').get(linkId);
+    if (!link || (link.mentor_id !== userId && link.dependent_id !== userId)) {
+      return sendError(res, 403, 'Forbidden', 'FORBIDDEN');
+    }
+    const body = await readJsonBody(req);
+    const cheerKey = ['great', 'proud', 'med_check'].includes(body.cheerKey) ? body.cheerKey : 'great';
+    const targetUser = db.prepare('SELECT id, language FROM Users WHERE id = ?').get(link.dependent_id);
+    const cheerMessages = {
+      en: { great: 'Great job today! Keep shining!', proud: 'So proud of your consistency!', med_check: 'Gentle check-in: Did you take your medicine?' },
+      hi: { great: 'आज बहुत बढ़िया किया! ऐसे ही आगे बढ़ते रहें!', proud: 'आपकी निरंतरता पर गर्व है!', med_check: 'स्नेहपूर्ण याद: क्या आपने अपनी दवा ले ली?' },
+      mr: { great: 'आज खूप छान केले! असेच पुढे जात राहा!', proud: 'तुमच्या सातत्याचा अभिमान आहे!', med_check: 'प्रेमळ आठवण: तुम्ही तुमचे औषध घेतले का?' }
+    };
+    const msg = cheerMessages[targetUser?.language || 'en']?.[cheerKey] || cheerMessages.en.great;
+    const now = new Date().toISOString();
+    const id = generateId('ntf');
+    db.prepare(`
+      INSERT INTO Notifications (id, user_id, stage, title, body, scheduled_for, status, created_at)
+      VALUES (?, ?, 'cheer', ?, ?, ?, 'delivered', ?)
+    `).run(id, link.dependent_id, `Cheer from ${auth.user.name}`, msg, now, now);
+    return sendJson(res, 201, { ok: true, id, message: msg });
+  }
+
+  // Exportable Doctor-Ready Report (1-month or 3-month summary)
+  if (req.method === 'GET' && pathname === '/api/reports/doctor') {
+    const days = urlObj.searchParams.get('days') === '90' ? 90 : 30;
+    const targetId = urlObj.searchParams.get('userId') || userId;
+    if (targetId !== userId) {
+      const okLink = db.prepare("SELECT id FROM MentorLinks WHERE dependent_id = ? AND mentor_id = ? AND status = 'approved'").get(targetId, userId);
+      if (!okLink) return sendError(res, 403, 'Forbidden', 'FORBIDDEN');
+    }
+    const patient = db.prepare('SELECT id, name, email, invite_code FROM Users WHERE id = ?').get(targetId);
+    const analytics = computeUserAnalytics(targetId, Math.min(days, 84));
+    const meds = db.prepare("SELECT * FROM Habits WHERE user_id = ? AND category = 'medicine'").all(targetId).map((h) => serializeHabit(h, db));
+    const end = todayIso();
+    const start = addDays(end, -(days - 1));
+    const medSummaries = meds.map((m) => {
+      const total = db.prepare('SELECT COUNT(*) AS cnt FROM HabitLogs WHERE habit_id = ? AND log_date >= ?').get(m.id, start)?.cnt || 0;
+      const done = db.prepare("SELECT COUNT(*) AS cnt FROM HabitLogs WHERE habit_id = ? AND log_date >= ? AND status = 'done'").get(m.id, start)?.cnt || 0;
+      return {
+        title: m.title,
+        timesOfDay: m.timesOfDay,
+        frequency: m.frequency,
+        isCritical: m.isCritical,
+        notes: m.notes,
+        inventory: m.inventory,
+        loggedCount: total,
+        doneCount: done,
+        adherenceRate: total > 0 ? Math.round((done / total) * 100) : 0
+      };
+    });
+    return sendJson(res, 200, {
+      report: {
+        generatedAt: new Date().toISOString(),
+        patientName: patient?.name || 'Patient',
+        patientEmail: patient?.email || '',
+        periodDays: days,
+        periodStart: start,
+        periodEnd: end,
+        overallRate: analytics.completionRate,
+        currentStreak: analytics.currentStreak,
+        bestStreak: analytics.bestStreak,
+        categories: analytics.categories,
+        missedReasons: analytics.missedReasons,
+        medicines: medSummaries
+      }
+    });
+  }
+
   // ---------------- SETTINGS, PRIVACY & SESSIONS ----------------
   if (req.method === 'GET' && pathname === '/api/settings') {
     const sessions = db.prepare(`
@@ -726,14 +923,30 @@ export async function handleApiRoute(req, res, urlObj) {
     const shareMeds = body.shareMedicineDetails !== undefined ? (body.shareMedicineDetails ? 1 : 0) : u.share_medicine_details;
     const shareNotes = body.shareHealthNotes !== undefined ? (body.shareHealthNotes ? 1 : 0) : u.share_health_notes;
     const onboardingDone = body.onboardingDone !== undefined ? (body.onboardingDone ? 1 : 0) : u.onboarding_done;
+    const quietEnabled = body.quietHoursEnabled !== undefined ? (body.quietHoursEnabled ? 1 : 0) : (u.quiet_hours_enabled ?? 1);
+    const quietStart = isValidTime(body.quietStart) ? body.quietStart : (u.quiet_start || '22:30');
+    const quietEnd = isValidTime(body.quietEnd) ? body.quietEnd : (u.quiet_end || '06:30');
+    const bypassQuiet = body.criticalBypassQuiet !== undefined ? (body.criticalBypassQuiet ? 1 : 0) : (u.critical_bypass_quiet ?? 1);
+    const voiceReadAloud = body.voiceReadAloud !== undefined ? (body.voiceReadAloud ? 1 : 0) : (u.voice_read_aloud ?? 0);
+    const freezeUntil = body.streakFreezeUntil !== undefined ? (body.streakFreezeUntil ? String(body.streakFreezeUntil).slice(0, 10) : null) : u.streak_freeze_until;
+    const freezeReason = body.streakFreezeReason !== undefined ? String(body.streakFreezeReason).slice(0, 80) : (u.streak_freeze_reason || '');
+    const bioEnabled = body.biometricEnabled !== undefined ? (body.biometricEnabled ? 1 : 0) : (u.biometric_enabled ?? 0);
+    const bioCredId = body.biometricCredId !== undefined ? (body.biometricCredId ? String(body.biometricCredId).slice(0, 250) : null) : u.biometric_cred_id;
 
     db.prepare(`
       UPDATE Users SET
         name = ?, language = ?, theme = ?, default_pre_reminder_min = ?, default_post_followup_min = ?,
         push_enabled = ?, report_frequency = ?, share_medicine_details = ?, share_health_notes = ?,
+        quiet_hours_enabled = ?, quiet_start = ?, quiet_end = ?, critical_bypass_quiet = ?,
+        voice_read_aloud = ?, streak_freeze_until = ?, streak_freeze_reason = ?,
+        biometric_enabled = ?, biometric_cred_id = ?,
         onboarding_done = ?, updated_at = ?
       WHERE id = ?
-    `).run(name, language, theme, preMin, postMin, pushEnabled, reportFreq, shareMeds, shareNotes, onboardingDone, new Date().toISOString(), userId);
+    `).run(
+      name, language, theme, preMin, postMin, pushEnabled, reportFreq, shareMeds, shareNotes,
+      quietEnabled, quietStart, quietEnd, bypassQuiet, voiceReadAloud, freezeUntil, freezeReason,
+      bioEnabled, bioCredId, onboardingDone, new Date().toISOString(), userId
+    );
 
     const updated = db.prepare('SELECT * FROM Users WHERE id = ?').get(userId);
     return sendJson(res, 200, { user: sanitizeUser(updated) });

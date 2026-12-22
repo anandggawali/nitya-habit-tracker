@@ -115,6 +115,15 @@ export function sanitizeUser(user) {
     reportFrequency: user.report_frequency,
     shareMedicineDetails: Boolean(user.share_medicine_details),
     shareHealthNotes: Boolean(user.share_health_notes),
+    quietHoursEnabled: user.quiet_hours_enabled !== undefined ? Boolean(user.quiet_hours_enabled) : true,
+    quietStart: user.quiet_start || '22:30',
+    quietEnd: user.quiet_end || '06:30',
+    criticalBypassQuiet: user.critical_bypass_quiet !== undefined ? Boolean(user.critical_bypass_quiet) : true,
+    voiceReadAloud: Boolean(user.voice_read_aloud),
+    streakFreezeUntil: user.streak_freeze_until || null,
+    streakFreezeReason: user.streak_freeze_reason || '',
+    biometricEnabled: Boolean(user.biometric_enabled),
+    biometricCredId: user.biometric_cred_id || null,
     createdAt: user.created_at
   };
 }

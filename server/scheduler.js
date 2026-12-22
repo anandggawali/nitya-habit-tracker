@@ -104,6 +104,8 @@ export function generateMentorReport(link, period = 'weekly') {
 
   const missedItems = [];
   for (const h of habits) {
+    // Enforce granular per-habit privacy toggle!
+    if (h.share_with_mentor === 0) continue;
     if (h.category === 'medicine' && !link.share_medicines) continue;
     let cursor = periodStart;
     while (cursor <= today) {

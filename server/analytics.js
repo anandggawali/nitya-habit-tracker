@@ -24,6 +24,8 @@ export function computeUserAnalytics(userId, days = 30) {
 
   const heatmapStart = addDays(today, -83); // 12 weeks (84 days)
   const logs = db.prepare('SELECT * FROM HabitLogs WHERE user_id = ? AND log_date >= ?').all(userId, heatmapStart);
+  const userRow = db.prepare('SELECT streak_freeze_until FROM Users WHERE id = ?').get(userId);
+  const freezeUntil = userRow?.streak_freeze_until || null;
 
   const logMap = new Map();
   for (const log of logs) {
@@ -83,14 +85,14 @@ export function computeUserAnalytics(userId, days = 30) {
       running = 0;
     }
   }
-  // Walk backwards for current streak
+  // Walk backwards for current streak (respecting active Streak Freeze / Sick Day mode!)
   let idx = dailySeries.length - 1;
   if (dailySeries[idx] && dailySeries[idx].rate < 60 && dailySeries[idx].date === today) {
     idx--;
   }
   while (idx >= 0) {
     const d = dailySeries[idx];
-    if (d.scheduled === 0) {
+    if (d.scheduled === 0 || (freezeUntil && d.date <= freezeUntil && d.date >= addDays(today, -7))) {
       idx--;
       continue;
     }
@@ -101,6 +103,59 @@ export function computeUserAnalytics(userId, days = 30) {
       break;
     }
   }
+
+  // Missed-reason breakdown (powers Insights chart!)
+  const reasonCounts = { too_busy: 0, forgot: 0, unwell: 0, out_of_stock: 0 };
+  const windowStart = addDays(today, -(days - 1));
+  for (const log of logs) {
+    if (log.log_date >= windowStart && log.status === 'not_done' && log.miss_reason && reasonCounts[log.miss_reason] !== undefined) {
+      reasonCounts[log.miss_reason]++;
+    }
+  }
+  const totalReasons = Object.values(reasonCounts).reduce((a, b) => a + b, 0);
+  const missedReasons = Object.entries(reasonCounts).map(([reason, count]) => ({
+    reason,
+    count,
+    pct: totalReasons > 0 ? Math.round((count / totalReasons) * 100) : 0
+  }));
+
+  // Smart Rescheduling Suggestions (finds habits frequently missed/snoozed at their scheduled hour)
+  const rescheduleSuggestions = [];
+  for (const h of habits.filter((x) => x.status === 'active')) {
+    const tm = h.times_of_day[0] || '08:00';
+    let misses = 0;
+    let total = 0;
+    for (let i = -13; i <= 0; i++) {
+      const d = addDays(today, i);
+      if (!isHabitScheduledOnDate(h, d)) continue;
+      total++;
+      const l = logMap.get(`${h.id}|${d}|${tm}`);
+      if (l?.status === 'not_done' || l?.status === 'snoozed' || l?.status === 'skipped' || (d < today && !l)) {
+        misses++;
+      }
+    }
+    if (total >= 4 && misses / total >= 0.25) {
+      const [hh, mm] = tm.split(':').map(Number);
+      const suggestedH = (hh >= 20 ? hh - 1 : hh < 7 ? hh + 1 : hh + 1) % 24;
+      const suggestedTime = `${String(suggestedH).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+      rescheduleSuggestions.push({
+        habitId: h.id,
+        title: h.title,
+        currentTime: tm,
+        suggestedTime,
+        missRate: Math.round((misses / total) * 100)
+      });
+    }
+  }
+
+  // Low-stock medicine refill alerts
+  const lowStockMeds = db.prepare(`
+    SELECT m.*, h.title AS habit_title
+    FROM MedicineInventory m
+    JOIN Habits h ON h.id = m.habit_id
+    WHERE m.user_id = ? AND m.remaining_count <= m.low_stock_threshold
+    ORDER BY m.remaining_count ASC
+  `).all(userId);
 
   // Category breakdown (last `days`)
   const categoryStats = {};
@@ -215,6 +270,10 @@ export function computeUserAnalytics(userId, days = 30) {
     chartSeries: windowSlice,
     categories: Object.values(categoryStats),
     missedMedicines,
+    missedReasons,
+    rescheduleSuggestions: rescheduleSuggestions.slice(0, 3),
+    lowStockMeds,
+    streakFreezeUntil: freezeUntil,
     achievements,
     newlyUnlocked: unlockedNow,
     coaching

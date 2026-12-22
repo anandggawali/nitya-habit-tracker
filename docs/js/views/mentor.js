@@ -157,9 +157,18 @@ export function renderMentorView(data, currentUser) {
                 <button class="btn btn-danger btn-sm" data-mentor-respond="decline" data-link-id="${escapeHtml(d.id)}">${escapeHtml(t('mentor.decline'))}</button>
               ` : ''}
               ${d.status === 'approved' ? `
+                <div style="width:100%;margin-top:4px;padding-top:10px;border-top:1px solid var(--border)">
+                  <div style="font-size:11.5px;font-weight:700;color:var(--text-muted);margin-bottom:6px">${escapeHtml(t('cheer.title'))}</div>
+                  <div style="display:flex;gap:6px;flex-wrap:wrap">
+                    <button class="btn btn-secondary btn-sm" data-send-cheer="great" data-link-id="${escapeHtml(d.id)}">👏 ${escapeHtml(t('cheer.great'))}</button>
+                    <button class="btn btn-secondary btn-sm" data-send-cheer="proud" data-link-id="${escapeHtml(d.id)}">🌟 ${escapeHtml(t('cheer.proud'))}</button>
+                    <button class="btn btn-secondary btn-sm" data-send-cheer="med_check" data-link-id="${escapeHtml(d.id)}">💊 ${escapeHtml(t('cheer.med_check'))}</button>
+                  </div>
+                </div>
                 <button class="btn btn-primary btn-sm" data-gen-report="${escapeHtml(d.id)}" data-report-period="daily">Daily</button>
                 <button class="btn btn-secondary btn-sm" data-gen-report="${escapeHtml(d.id)}" data-report-period="weekly">Weekly</button>
                 <button class="btn btn-secondary btn-sm" data-gen-report="${escapeHtml(d.id)}" data-report-period="monthly">Monthly</button>
+                <button class="btn btn-secondary btn-sm" data-open-doctor-report="30" data-doctor-user="${escapeHtml(d.dependent_id)}">${icon('fileText', 13)} ${escapeHtml(t('doctor.1m'))}</button>
                 <button class="btn btn-danger btn-sm" data-mentor-respond="revoke" data-link-id="${escapeHtml(d.id)}">${escapeHtml(t('mentor.revoke'))}</button>
               ` : ''}
             </div>

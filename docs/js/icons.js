@@ -37,6 +37,14 @@ const PATHS = {
   calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
   clipboard: '<rect x="5" y="4" width="14" height="18" rx="2"/><path d="M9 2h6v4H9z"/>',
   globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18 14 14 0 0 1 0-18Z"/>',
+  mic: '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 17v5"/>',
+  volume: '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a9.5 9.5 0 0 1 0 14"/>',
+  snowflake: '<path d="M12 2v20M2 12h20m-4.9-4.9L6.9 17.1m0-10.2 10.2 10.2"/>',
+  fingerprint: '<path d="M12 11a3 3 0 0 0-3 3c0 3 1 5.5 2 7"/><path d="M15 14a3 3 0 0 0-6 0"/><path d="M7.5 11a5.5 5.5 0 0 1 11 0c0 4-1 7-2.5 9"/><path d="M5 10.5a8 8 0 0 1 14-1.5"/>',
+  eyeOff: '<path d="M2 2l20 20"/><path d="M10.6 10.6a2 2 0 0 0 2.8 2.8"/><path d="M9.9 4.2A10 10 0 0 1 22 12a10 10 0 0 1-2.2 3.3"/><path d="M6.6 6.6A10 10 0 0 0 2 12a10 10 0 0 0 12.1 6.1"/>',
+  link: '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
+  wifiOff: '<path d="M2 2l20 20"/><path d="M8.5 16.5a5 5 0 0 1 7 0"/><path d="M5 12.9a10 10 0 0 1 5.2-2.7"/><path d="M12 20h.01"/>',
+  fileText: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h6"/>',
   logo: '<path d="M12 2.5C7 6.8 5 11.2 5 14.8a7 7 0 0 0 14 0c0-3.6-2-8-7-12.3Z" fill="currentColor" stroke="none"/><path d="m9 14.6 2 2 4-4.2" stroke="var(--primary)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>'
 };
 

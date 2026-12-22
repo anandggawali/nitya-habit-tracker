@@ -161,7 +161,24 @@ async function run() {
     headers: { Authorization: `Bearer ${relogin.json.token}` }
   });
 
-  console.log('12. Checking static frontend assets & Service Worker...');
+  console.log('12. Testing v2 features (MedicineInventory refill, missReason, doctor PDF report, mentor cheer, streak freeze)...');
+  const invCheck = await req('/api/habits/hab_bp_med/refill', {
+    method: 'POST', headers: authH, body: JSON.stringify({ addCount: 10 })
+  });
+  assert.equal(invCheck.status, 200);
+  assert.ok(invCheck.json.habit.inventory.remainingCount >= 14);
+  const docRpt = await req('/api/reports/doctor?days=90', { headers: authH });
+  assert.equal(docRpt.status, 200);
+  assert.ok(docRpt.json.report.medicines.length >= 3);
+  const cheer = await req('/api/mentors/ml_aarav_meera/cheer', {
+    method: 'POST', headers: mentorH, body: JSON.stringify({ cheerKey: 'proud' })
+  });
+  assert.equal(cheer.status, 201);
+  const analyticsV2 = await req('/api/analytics?days=30', { headers: authH });
+  assert.ok(Array.isArray(analyticsV2.json.analytics.missedReasons));
+  assert.ok(Array.isArray(analyticsV2.json.analytics.rescheduleSuggestions));
+
+  console.log('13. Checking static frontend assets & Service Worker...');
   for (const asset of ['/', '/sw.js', '/manifest.json', '/css/tokens.css', '/js/app.js']) {
     const r = await req(asset);
     assert.equal(r.status, 200, `Asset failed: ${asset}`);

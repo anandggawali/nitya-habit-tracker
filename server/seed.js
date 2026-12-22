@@ -32,6 +32,7 @@ export function seedDatabase(force = false) {
       DELETE FROM Reports;
       DELETE FROM Notifications;
       DELETE FROM Achievements;
+      DELETE FROM MedicineInventory;
       DELETE FROM HabitLogs;
       DELETE FROM Habits;
       DELETE FROM Goals;
@@ -205,13 +206,28 @@ export function seedDatabase(force = false) {
     sixtyDaysAgo + 'T06:00:00.000Z', nowIso
   );
 
-  // 6. Seed 60 days of deterministic realistic HabitLogs for Aarav
+  // 5b. Seed Habit Stacking (anchor_habit_id) & Granular Privacy (share_with_mentor)
+  db.prepare("UPDATE Habits SET anchor_habit_id = 'hab_breakfast' WHERE id = 'hab_bp_med'").run();
+  db.prepare("UPDATE Habits SET anchor_habit_id = 'hab_stretch' WHERE id = 'hab_walk'").run();
+  db.prepare("UPDATE Habits SET share_with_mentor = 0 WHERE id = 'hab_reading'").run(); // Personal habit kept private from mentor!
+
+  // 5c. Seed MedicineInventory (pill/serving counts — one low-stock item to showcase smart refill alert!)
+  const invStmt = db.prepare(`
+    INSERT INTO MedicineInventory (id, habit_id, user_id, remaining_count, low_stock_threshold, unit_label, last_refill_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+  invStmt.run('inv_bp_med', 'hab_bp_med', aaravId, 4, 5, 'tablets', addDays(today, -26) + 'T08:00:00.000Z', nowIso); // Low stock!
+  invStmt.run('inv_evening_med', 'hab_evening_med', aaravId, 18, 5, 'capsules', addDays(today, -12) + 'T20:30:00.000Z', nowIso);
+  invStmt.run('inv_vitd', 'hab_vitd', aaravId, 3, 2, 'sachets', addDays(today, -30) + 'T09:00:00.000Z', nowIso);
+
+  // 6. Seed 60 days of deterministic realistic HabitLogs for Aarav (with realistic miss reasons!)
   const insertLog = db.prepare(`
     INSERT OR IGNORE INTO HabitLogs (
-      id, habit_id, user_id, log_date, scheduled_time, status, source, note_enc, completed_at, created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?)
+      id, habit_id, user_id, log_date, scheduled_time, status, miss_reason, source, note_enc, completed_at, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?)
   `);
 
+  const missReasons = ['too_busy', 'forgot', 'forgot', 'unwell', 'out_of_stock', 'too_busy'];
   let rngSeed = 421337;
   const rand = () => {
     rngSeed = (rngSeed * 1664525 + 1013904223) % 4294967296;
@@ -229,7 +245,7 @@ export function seedDatabase(force = false) {
           // Today: mark early morning tasks done, leave midday/evening open so user can check off interactively!
           if (tm <= '08:30') {
             insertLog.run(
-              generateId('log'), h.id, aaravId, d, tm, 'done', 'notification',
+              generateId('log'), h.id, aaravId, d, tm, 'done', '', 'notification',
               `${d}T${tm}:00.000Z`, `${d}T${tm}:00.000Z`, nowIso
             );
           }
@@ -238,11 +254,15 @@ export function seedDatabase(force = false) {
         const p = Math.min(0.97, h.rate + trendBoost);
         const r = rand();
         let status = 'done';
+        let missReason = '';
         if (r > p) {
           status = r > p + 0.08 ? 'not_done' : 'skipped';
+          if (status === 'not_done') {
+            missReason = missReasons[Math.floor(rand() * missReasons.length)];
+          }
         }
         insertLog.run(
-          generateId('log'), h.id, aaravId, d, tm, status,
+          generateId('log'), h.id, aaravId, d, tm, status, missReason,
           r < 0.45 ? 'notification' : 'seed',
           status === 'done' ? `${d}T${tm}:00.000Z` : null,
           `${d}T${tm}:00.000Z`, nowIso
@@ -255,10 +275,10 @@ export function seedDatabase(force = false) {
   for (let offset = -13; offset < 0; offset++) {
     const d = addDays(today, offset);
     if (rand() < 0.85) {
-      insertLog.run(generateId('log'), 'hab_meera_tea', meeraId, d, '16:30', 'done', 'seed', `${d}T16:30:00.000Z`, nowIso, nowIso);
+      insertLog.run(generateId('log'), 'hab_meera_tea', meeraId, d, '16:30', 'done', '', 'seed', `${d}T16:30:00.000Z`, nowIso, nowIso);
     }
     if (rand() < 0.8) {
-      insertLog.run(generateId('log'), 'hab_meera_walk', meeraId, d, '18:30', 'done', 'seed', `${d}T18:30:00.000Z`, nowIso, nowIso);
+      insertLog.run(generateId('log'), 'hab_meera_walk', meeraId, d, '18:30', 'done', '', 'seed', `${d}T18:30:00.000Z`, nowIso, nowIso);
     }
   }
 

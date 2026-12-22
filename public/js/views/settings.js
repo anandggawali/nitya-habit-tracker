@@ -5,6 +5,8 @@ import { getNotificationPermission } from '../notifications.js';
 export function renderSettingsView(user, sessions = [], currentTheme = 'light') {
   const lang = getLang();
   const perm = getNotificationPermission();
+  const today = new Date().toISOString().slice(0, 10);
+  const freezeActive = user.streakFreezeUntil && user.streakFreezeUntil >= today;
 
   return `
     <div class="page-head">
@@ -52,6 +54,33 @@ export function renderSettingsView(user, sessions = [], currentTheme = 'light') 
               <label>${escapeHtml(t('settings.post_min'))}: <strong id="lbl-post-min">${user.defaultPostFollowupMin} min</strong></label>
               <input name="defaultPostFollowupMin" type="range" min="10" max="15" value="${user.defaultPostFollowupMin}" style="width:100%;accent-color:var(--primary)" id="range-post-min" />
             </div>
+
+            <div class="divider"></div>
+            <strong style="font-size:13.5px;display:block;margin-bottom:6px">${icon('moon', 14)} ${escapeHtml(t('quiet.title'))}</strong>
+            <label class="checkbox-row">
+              <input type="checkbox" name="quietHoursEnabled" ${user.quietHoursEnabled !== false ? 'checked' : ''} />
+              <span>${escapeHtml(t('quiet.enable'))}</span>
+            </label>
+            <div class="form-row">
+              <div class="field">
+                <label>${escapeHtml(t('quiet.start'))}</label>
+                <input type="time" name="quietStart" class="input" value="${escapeHtml(user.quietStart || '22:30')}" />
+              </div>
+              <div class="field">
+                <label>${escapeHtml(t('quiet.end'))}</label>
+                <input type="time" name="quietEnd" class="input" value="${escapeHtml(user.quietEnd || '06:30')}" />
+              </div>
+            </div>
+            <label class="checkbox-row">
+              <input type="checkbox" name="criticalBypassQuiet" ${user.criticalBypassQuiet !== false ? 'checked' : ''} />
+              <span>${escapeHtml(t('quiet.bypass'))}</span>
+            </label>
+            <label class="checkbox-row">
+              <input type="checkbox" name="voiceReadAloud" ${user.voiceReadAloud ? 'checked' : ''} />
+              <span>${icon('volume', 14)} ${escapeHtml(t('voice.read_aloud'))}</span>
+            </label>
+
+            <div class="divider"></div>
             <label class="checkbox-row">
               <input type="checkbox" name="shareMedicineDetails" ${user.shareMedicineDetails ? 'checked' : ''} />
               <span>${escapeHtml(t('settings.consent_meds'))}</span>
@@ -71,6 +100,28 @@ export function renderSettingsView(user, sessions = [], currentTheme = 'light') 
 
       <div style="display:flex;flex-direction:column;gap:18px">
         <div class="card">
+          <h3 class="card-title" style="margin-bottom:10px">${icon('fingerprint', 18)} ${escapeHtml(t('bio.title'))}</h3>
+          <p class="card-sub" style="margin-bottom:12px">${escapeHtml(t('bio.enable'))}</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn ${user.biometricEnabled ? 'btn-danger' : 'btn-primary'} btn-sm" id="btn-toggle-biometric">
+              ${icon('fingerprint', 15)} ${escapeHtml(user.biometricEnabled ? 'Disable Biometric Lock' : 'Enable Biometric Lock')}
+            </button>
+            ${user.biometricEnabled ? `<button class="btn btn-secondary btn-sm" id="btn-lock-now">${icon('lock', 14)} Lock Now</button>` : ''}
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 class="card-title" style="margin-bottom:8px">${icon('snowflake', 18)} ${escapeHtml(t('freeze.title'))}</h3>
+          <p class="card-sub" style="margin-bottom:12px">${escapeHtml(t('freeze.sub'))}</p>
+          ${freezeActive ? `
+            <div class="alert-box" style="background:var(--info-bg);color:var(--info)">${escapeHtml(t('freeze.active', { date: user.streakFreezeUntil }))}</div>
+            <button class="btn btn-secondary btn-sm" id="btn-clear-freeze">${escapeHtml(t('freeze.clear'))}</button>
+          ` : `
+            <button class="btn btn-secondary btn-sm" id="btn-freeze-streak">${icon('snowflake', 14)} ${escapeHtml(t('freeze.activate'))}</button>
+          `}
+        </div>
+
+        <div class="card">
           <h3 class="card-title" style="margin-bottom:10px">${icon('shield', 18)} ${escapeHtml(t('settings.privacy_title'))}</h3>
           <div class="alert-box alert-success" style="display:flex;align-items:center;gap:8px">
             ${icon('lock', 17)} <span>${escapeHtml(t('settings.enc_status'))}</span>
@@ -78,7 +129,8 @@ export function renderSettingsView(user, sessions = [], currentTheme = 'light') 
           <p style="font-size:13.5px;color:var(--text-secondary);margin:0 0 10px">${escapeHtml(t('settings.enc_desc'))}</p>
           <p style="font-size:13.5px;color:var(--text-secondary);margin:0 0 14px">${escapeHtml(t('settings.access_desc'))}</p>
           <div style="display:flex;gap:10px;flex-wrap:wrap">
-            <a class="btn btn-secondary btn-sm" href="/api/settings/export" download="nitya-data-export.json">${icon('download', 15)} ${escapeHtml(t('settings.export'))}</a>
+            <button class="btn btn-secondary btn-sm" id="btn-export-json">${icon('download', 15)} ${escapeHtml(t('settings.export'))}</button>
+            <button class="btn btn-secondary btn-sm" data-open-doctor-report="30">${icon('fileText', 15)} ${escapeHtml(t('doctor.1m'))}</button>
             <button class="btn btn-danger btn-sm" id="btn-delete-account">${icon('trash', 15)} ${escapeHtml(t('settings.delete_account'))}</button>
           </div>
         </div>

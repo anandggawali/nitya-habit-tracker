@@ -48,6 +48,15 @@ export function initSchema(db) {
       default_pre_reminder_min INTEGER NOT NULL DEFAULT 10,
       default_post_followup_min INTEGER NOT NULL DEFAULT 15,
       push_enabled INTEGER NOT NULL DEFAULT 1,
+      quiet_hours_enabled INTEGER NOT NULL DEFAULT 1,
+      quiet_start TEXT NOT NULL DEFAULT '22:30',
+      quiet_end TEXT NOT NULL DEFAULT '06:30',
+      critical_bypass_quiet INTEGER NOT NULL DEFAULT 1,
+      voice_read_aloud INTEGER NOT NULL DEFAULT 0,
+      streak_freeze_until TEXT,
+      streak_freeze_reason TEXT NOT NULL DEFAULT '',
+      biometric_enabled INTEGER NOT NULL DEFAULT 0,
+      biometric_cred_id TEXT,
       report_frequency TEXT NOT NULL DEFAULT 'weekly', -- 'daily' | 'weekly' | 'monthly'
       share_medicine_details INTEGER NOT NULL DEFAULT 1,
       share_health_notes INTEGER NOT NULL DEFAULT 0,
@@ -128,6 +137,8 @@ export function initSchema(db) {
       post_followup_min INTEGER NOT NULL DEFAULT 15, -- 10..15 minutes after
       reminder_enabled INTEGER NOT NULL DEFAULT 1,
       is_critical INTEGER NOT NULL DEFAULT 0, -- e.g. essential prescription medicine
+      anchor_habit_id TEXT, -- Habit stacking: "Right after [anchor habit]"
+      share_with_mentor INTEGER NOT NULL DEFAULT 1, -- Granular per-habit privacy toggle
       status TEXT NOT NULL DEFAULT 'active', -- 'active' | 'paused'
       color TEXT NOT NULL DEFAULT '#0F766E',
       icon TEXT NOT NULL DEFAULT 'check',
@@ -139,6 +150,19 @@ export function initSchema(db) {
       FOREIGN KEY (goal_id) REFERENCES Goals(id) ON DELETE SET NULL
     );
 
+    CREATE TABLE IF NOT EXISTS MedicineInventory (
+      id TEXT PRIMARY KEY,
+      habit_id TEXT UNIQUE NOT NULL,
+      user_id TEXT NOT NULL,
+      remaining_count INTEGER NOT NULL DEFAULT 30,
+      low_stock_threshold INTEGER NOT NULL DEFAULT 5,
+      unit_label TEXT NOT NULL DEFAULT 'tablets',
+      last_refill_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      FOREIGN KEY (habit_id) REFERENCES Habits(id) ON DELETE CASCADE,
+      FOREIGN KEY (user_id) REFERENCES Users(id) ON DELETE CASCADE
+    );
+
     CREATE TABLE IF NOT EXISTS HabitLogs (
       id TEXT PRIMARY KEY,
       habit_id TEXT NOT NULL,
@@ -146,7 +170,8 @@ export function initSchema(db) {
       log_date TEXT NOT NULL, -- YYYY-MM-DD
       scheduled_time TEXT NOT NULL DEFAULT '08:00',
       status TEXT NOT NULL, -- 'done' | 'not_done' | 'snoozed' | 'skipped'
-      source TEXT NOT NULL DEFAULT 'app', -- 'app' | 'notification' | 'quick_add' | 'seed'
+      miss_reason TEXT NOT NULL DEFAULT '', -- 'too_busy' | 'forgot' | 'unwell' | 'out_of_stock'
+      source TEXT NOT NULL DEFAULT 'app', -- 'app' | 'notification' | 'quick_add' | 'seed' | 'widget' | 'offline'
       note_enc TEXT NOT NULL DEFAULT '',
       completed_at TEXT,
       created_at TEXT NOT NULL,
@@ -219,5 +244,23 @@ export function initSchema(db) {
     CREATE INDEX IF NOT EXISTS idx_mentor_dep ON MentorLinks(dependent_id);
     CREATE INDEX IF NOT EXISTS idx_mentor_men ON MentorLinks(mentor_id);
     CREATE INDEX IF NOT EXISTS idx_reports_link ON Reports(mentor_link_id);
+    CREATE INDEX IF NOT EXISTS idx_inventory_user ON MedicineInventory(user_id);
   `);
+
+  // Safe additive migrations for existing SQLite databases
+  const tryAlter = (sql) => {
+    try { db.exec(sql); } catch {}
+  };
+  tryAlter("ALTER TABLE Users ADD COLUMN quiet_hours_enabled INTEGER NOT NULL DEFAULT 1;");
+  tryAlter("ALTER TABLE Users ADD COLUMN quiet_start TEXT NOT NULL DEFAULT '22:30';");
+  tryAlter("ALTER TABLE Users ADD COLUMN quiet_end TEXT NOT NULL DEFAULT '06:30';");
+  tryAlter("ALTER TABLE Users ADD COLUMN critical_bypass_quiet INTEGER NOT NULL DEFAULT 1;");
+  tryAlter("ALTER TABLE Users ADD COLUMN voice_read_aloud INTEGER NOT NULL DEFAULT 0;");
+  tryAlter("ALTER TABLE Users ADD COLUMN streak_freeze_until TEXT;");
+  tryAlter("ALTER TABLE Users ADD COLUMN streak_freeze_reason TEXT NOT NULL DEFAULT '';");
+  tryAlter("ALTER TABLE Users ADD COLUMN biometric_enabled INTEGER NOT NULL DEFAULT 0;");
+  tryAlter("ALTER TABLE Users ADD COLUMN biometric_cred_id TEXT;");
+  tryAlter("ALTER TABLE Habits ADD COLUMN anchor_habit_id TEXT;");
+  tryAlter("ALTER TABLE Habits ADD COLUMN share_with_mentor INTEGER NOT NULL DEFAULT 1;");
+  tryAlter("ALTER TABLE HabitLogs ADD COLUMN miss_reason TEXT NOT NULL DEFAULT '';");
 }

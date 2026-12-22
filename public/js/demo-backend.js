@@ -1,9 +1,10 @@
-// Client-side Local API Adapter for Static GitHub Pages Live Demo
-// Automatically activates when window.NITYA_STATIC_DEMO === true (e.g., on *.github.io)
-// Mirrors the full Node.js + SQLite backend using localStorage so every feature works
-// seamlessly on mobile over HTTPS — including real Service Worker notifications!
+// Client-side Local API Adapter for Static GitHub Pages Live Demo (v3)
+// Mirrors the full Node.js + SQLite backend using localStorage including:
+// 6-digit PIN auth, MedicineInventory & refill alerts, habit stacking, granular privacy,
+// miss reason tags, critical escalations, mentor cheers, streak freeze,
+// smart rescheduling suggestions, and doctor-ready 1m/3m PDF reports.
 
-const STORAGE_KEY = 'nitya_demo_db_v2';
+const STORAGE_KEY = 'nitya_demo_db_v3';
 
 function isValidPin(val) {
   return /^\d{6}$/.test(String(val || '').trim());
@@ -40,10 +41,7 @@ async function getStaticData() {
 }
 
 function todayIso(d = new Date()) {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
 function addDays(isoDate, delta) {
@@ -78,172 +76,167 @@ function makeSeedDb() {
 
   const users = [
     {
-      id: aaravId,
-      email: 'aarav@nitya.app',
-      pin: '123456',
-      name: 'Aarav Sharma',
-      role: 'user',
+      id: aaravId, email: 'aarav@nitya.app', pin: '123456', name: 'Aarav Sharma', role: 'user',
       language: localStorage.getItem('nitya_lang') || 'en',
       theme: localStorage.getItem('nitya_theme') || 'light',
-      inviteCode: 'NT-AARV-7K2',
-      onboardingDone: true,
-      timezone: 'Asia/Kolkata',
-      defaultPreReminderMin: 10,
-      defaultPostFollowupMin: 15,
-      pushEnabled: true,
-      reportFrequency: 'weekly',
-      shareMedicineDetails: true,
-      shareHealthNotes: false,
+      inviteCode: 'NT-AARV-7K2', onboardingDone: true, timezone: 'Asia/Kolkata',
+      defaultPreReminderMin: 10, defaultPostFollowupMin: 15, pushEnabled: true,
+      quietHoursEnabled: true, quietStart: '22:30', quietEnd: '06:30', criticalBypassQuiet: true,
+      voiceReadAloud: false, streakFreezeUntil: null, streakFreezeReason: '',
+      biometricEnabled: false, biometricCredId: null,
+      reportFrequency: 'weekly', shareMedicineDetails: true, shareHealthNotes: false,
       createdAt: addDays(today, -65) + 'T07:00:00.000Z'
     },
     {
-      id: meeraId,
-      email: 'meera@nitya.app',
-      pin: '654321',
-      name: 'Dr. Meera Kulkarni',
-      role: 'both',
+      id: meeraId, email: 'meera@nitya.app', pin: '654321', name: 'Dr. Meera Kulkarni', role: 'both',
       language: localStorage.getItem('nitya_lang') || 'en',
       theme: localStorage.getItem('nitya_theme') || 'light',
-      inviteCode: 'NT-MERA-4M9',
-      onboardingDone: true,
-      timezone: 'Asia/Kolkata',
-      defaultPreReminderMin: 5,
-      defaultPostFollowupMin: 10,
-      pushEnabled: true,
-      reportFrequency: 'weekly',
-      shareMedicineDetails: true,
-      shareHealthNotes: false,
+      inviteCode: 'NT-MERA-4M9', onboardingDone: true, timezone: 'Asia/Kolkata',
+      defaultPreReminderMin: 5, defaultPostFollowupMin: 10, pushEnabled: true,
+      quietHoursEnabled: true, quietStart: '22:30', quietEnd: '06:30', criticalBypassQuiet: true,
+      voiceReadAloud: false, streakFreezeUntil: null, streakFreezeReason: '',
+      biometricEnabled: false, biometricCredId: null,
+      reportFrequency: 'weekly', shareMedicineDetails: true, shareHealthNotes: false,
       createdAt: addDays(today, -65) + 'T07:00:00.000Z'
     }
   ];
 
   const goals = [
     {
-      id: 'goal_heart_90', userId: aaravId,
-      title: '90-Day Heart Health & BP Plan',
+      id: 'goal_heart_90', userId: aaravId, title: '90-Day Heart Health & BP Plan',
       description: 'Maintain consistent morning BP medication, 30-min brisk walks, and daily readings.',
       category: 'health', horizon: '3m', durationDays: 90, targetRate: 90,
-      startDate: addDays(today, -42), endDate: addDays(today, 47),
-      status: 'active', color: '#059669', createdAt: nowIso
+      startDate: addDays(today, -42), endDate: addDays(today, 47), status: 'active', color: '#059669', createdAt: nowIso
     },
     {
-      id: 'goal_mind_30', userId: aaravId,
-      title: '30-Day Calm Sleep & Reading',
+      id: 'goal_mind_30', userId: aaravId, title: '30-Day Calm Sleep & Reading',
       description: 'Read 20 minutes and unwind screen-free before bed every evening.',
       category: 'routine', horizon: '1m', durationDays: 30, targetRate: 80,
-      startDate: addDays(today, -14), endDate: addDays(today, 15),
-      status: 'active', color: '#6366F1', createdAt: nowIso
+      startDate: addDays(today, -14), endDate: addDays(today, 15), status: 'active', color: '#6366F1', createdAt: nowIso
     },
     {
-      id: 'goal_diet_180', userId: aaravId,
-      title: '6-Month Balanced Nutrition Habit',
+      id: 'goal_diet_180', userId: aaravId, title: '6-Month Balanced Nutrition Habit',
       description: 'Consistent hydration, protein-rich breakfasts, and seasonal evening snacks.',
       category: 'diet', horizon: '6m', durationDays: 180, targetRate: 85,
-      startDate: addDays(today, -50), endDate: addDays(today, 129),
-      status: 'active', color: '#D97706', createdAt: nowIso
+      startDate: addDays(today, -50), endDate: addDays(today, 129), status: 'active', color: '#D97706', createdAt: nowIso
     }
   ];
 
   const habits = [
     {
-      id: 'hab_bp_med', userId: aaravId, goalId: 'goal_heart_90',
+      id: 'hab_bp_med', userId: aaravId, goalId: 'goal_heart_90', anchorHabitId: 'hab_breakfast',
       title: 'Morning BP Tablet (Telmisartan 40mg)', category: 'medicine',
       notes: 'Take 1 tablet with warm water 15 min after breakfast. Prescribed by Dr. Meera.',
       encrypted: true, frequency: 'daily', daysOfWeek: [0,1,2,3,4,5,6], dayOfMonth: 1,
       timesOfDay: ['08:00'], preReminderMin: 10, postFollowupMin: 15,
-      reminderEnabled: true, isCritical: true, status: 'active', color: '#E11D48', icon: 'pill', rate: 0.92, createdAt: nowIso
+      reminderEnabled: true, isCritical: true, shareWithMentor: true, status: 'active',
+      color: '#E11D48', icon: 'pill', rate: 0.92, createdAt: nowIso,
+      inventory: { remainingCount: 4, lowStockThreshold: 5, unitLabel: 'tablets', lowStock: true, lastRefillAt: addDays(today, -26) }
     },
     {
-      id: 'hab_walk', userId: aaravId, goalId: 'goal_heart_90',
+      id: 'hab_walk', userId: aaravId, goalId: 'goal_heart_90', anchorHabitId: 'hab_stretch',
       title: '30-Min Morning Brisk Walk', category: 'health',
       notes: 'Aim for 3,500+ steps in the park. Gentle cooldown stretches after.',
       encrypted: true, frequency: 'daily', daysOfWeek: [0,1,2,3,4,5,6], dayOfMonth: 1,
       timesOfDay: ['07:00'], preReminderMin: 10, postFollowupMin: 15,
-      reminderEnabled: true, isCritical: false, status: 'active', color: '#059669', icon: 'activity', rate: 0.84, createdAt: nowIso
+      reminderEnabled: true, isCritical: false, shareWithMentor: true, status: 'active',
+      color: '#059669', icon: 'activity', rate: 0.84, createdAt: nowIso
     },
     {
-      id: 'hab_stretch', userId: aaravId, goalId: 'goal_mind_30',
+      id: 'hab_stretch', userId: aaravId, goalId: 'goal_mind_30', anchorHabitId: null,
       title: 'Morning Pranayama & Stretch', category: 'routine',
       notes: 'Anulom Vilom (5 min) + neck & back mobility routine.',
       encrypted: true, frequency: 'daily', daysOfWeek: [0,1,2,3,4,5,6], dayOfMonth: 1,
       timesOfDay: ['06:30'], preReminderMin: 5, postFollowupMin: 10,
-      reminderEnabled: true, isCritical: false, status: 'active', color: '#6366F1', icon: 'sun', rate: 0.81, createdAt: nowIso
+      reminderEnabled: true, isCritical: false, shareWithMentor: true, status: 'active',
+      color: '#6366F1', icon: 'sun', rate: 0.81, createdAt: nowIso
     },
     {
-      id: 'hab_water', userId: aaravId, goalId: 'goal_diet_180',
+      id: 'hab_water', userId: aaravId, goalId: 'goal_diet_180', anchorHabitId: null,
       title: 'Hydration — 2 Glasses of Water', category: 'diet',
       notes: 'Room temperature water between meals to support digestion.',
       encrypted: true, frequency: 'daily', daysOfWeek: [0,1,2,3,4,5,6], dayOfMonth: 1,
       timesOfDay: ['10:30', '15:30'], preReminderMin: 5, postFollowupMin: 10,
-      reminderEnabled: true, isCritical: false, status: 'active', color: '#D97706', icon: 'droplet', rate: 0.86, createdAt: nowIso
+      reminderEnabled: true, isCritical: false, shareWithMentor: true, status: 'active',
+      color: '#D97706', icon: 'droplet', rate: 0.86, createdAt: nowIso
     },
     {
-      id: 'hab_breakfast', userId: aaravId, goalId: 'goal_diet_180',
+      id: 'hab_breakfast', userId: aaravId, goalId: 'goal_diet_180', anchorHabitId: null,
       title: 'Balanced Protein Breakfast', category: 'diet',
       notes: 'Sprouts, oats, or dal chilla with one seasonal fruit.',
       encrypted: true, frequency: 'daily', daysOfWeek: [0,1,2,3,4,5,6], dayOfMonth: 1,
       timesOfDay: ['08:15'], preReminderMin: 10, postFollowupMin: 15,
-      reminderEnabled: true, isCritical: false, status: 'active', color: '#EA580C', icon: 'utensils', rate: 0.88, createdAt: nowIso
+      reminderEnabled: true, isCritical: false, shareWithMentor: true, status: 'active',
+      color: '#EA580C', icon: 'utensils', rate: 0.88, createdAt: nowIso
     },
     {
-      id: 'hab_evening_med', userId: aaravId, goalId: 'goal_heart_90',
+      id: 'hab_evening_med', userId: aaravId, goalId: 'goal_heart_90', anchorHabitId: null,
       title: 'Evening Vitamin & Omega-3', category: 'medicine',
       notes: 'Take immediately after dinner with plenty of water.',
       encrypted: true, frequency: 'daily', daysOfWeek: [0,1,2,3,4,5,6], dayOfMonth: 1,
       timesOfDay: ['20:30'], preReminderMin: 15, postFollowupMin: 15,
-      reminderEnabled: true, isCritical: true, status: 'active', color: '#DB2777', icon: 'pill', rate: 0.78, createdAt: nowIso
+      reminderEnabled: true, isCritical: true, shareWithMentor: true, status: 'active',
+      color: '#DB2777', icon: 'pill', rate: 0.71, createdAt: nowIso,
+      inventory: { remainingCount: 18, lowStockThreshold: 5, unitLabel: 'capsules', lowStock: false, lastRefillAt: addDays(today, -12) }
     },
     {
-      id: 'hab_reading', userId: aaravId, goalId: 'goal_mind_30',
+      id: 'hab_reading', userId: aaravId, goalId: 'goal_mind_30', anchorHabitId: null,
       title: 'Read 20 Minutes Before Bed', category: 'general',
-      notes: 'Physical book only — keep phone on silent outside bedroom.',
+      notes: 'Personal wind-down habit — kept private from mentor.',
       encrypted: true, frequency: 'daily', daysOfWeek: [0,1,2,3,4,5,6], dayOfMonth: 1,
       timesOfDay: ['21:30'], preReminderMin: 10, postFollowupMin: 10,
-      reminderEnabled: true, isCritical: false, status: 'active', color: '#0F766E', icon: 'book', rate: 0.73, createdAt: nowIso
+      reminderEnabled: true, isCritical: false, shareWithMentor: false, status: 'active',
+      color: '#0F766E', icon: 'book', rate: 0.68, createdAt: nowIso
     },
     {
-      id: 'hab_vitd', userId: aaravId, goalId: 'goal_heart_90',
+      id: 'hab_vitd', userId: aaravId, goalId: 'goal_heart_90', anchorHabitId: null,
       title: 'Weekly Vitamin D3 (60K IU)', category: 'medicine',
       notes: 'Sunday morning sachet/capsule after breakfast.',
       encrypted: true, frequency: 'weekly', daysOfWeek: [0], dayOfMonth: 1,
       timesOfDay: ['09:00'], preReminderMin: 15, postFollowupMin: 15,
-      reminderEnabled: true, isCritical: true, status: 'active', color: '#BE123C', icon: 'pill', rate: 0.9, createdAt: nowIso
+      reminderEnabled: true, isCritical: true, shareWithMentor: true, status: 'active',
+      color: '#BE123C', icon: 'pill', rate: 0.9, createdAt: nowIso,
+      inventory: { remainingCount: 3, lowStockThreshold: 2, unitLabel: 'sachets', lowStock: false, lastRefillAt: addDays(today, -30) }
     },
     {
-      id: 'hab_strength', userId: aaravId, goalId: 'goal_heart_90',
+      id: 'hab_strength', userId: aaravId, goalId: 'goal_heart_90', anchorHabitId: null,
       title: 'Light Strength & Yoga Flow', category: 'health',
       notes: 'Mon, Wed, Fri afternoon mobility and resistance bands.',
       encrypted: true, frequency: 'custom', daysOfWeek: [1,3,5], dayOfMonth: 1,
       timesOfDay: ['17:30'], preReminderMin: 10, postFollowupMin: 15,
-      reminderEnabled: true, isCritical: false, status: 'active', color: '#10B981', icon: 'activity', rate: 0.76, createdAt: nowIso
+      reminderEnabled: true, isCritical: false, shareWithMentor: true, status: 'active',
+      color: '#10B981', icon: 'activity', rate: 0.72, createdAt: nowIso
     },
     {
-      id: 'hab_monthly_refill', userId: aaravId, goalId: 'goal_heart_90',
+      id: 'hab_monthly_refill', userId: aaravId, goalId: 'goal_heart_90', anchorHabitId: null,
       title: 'Monthly Prescription & Vitals Review', category: 'routine',
       notes: 'Verify medicine stock and export monthly summary for Dr. Meera.',
       encrypted: true, frequency: 'monthly', daysOfWeek: [0,1,2,3,4,5,6], dayOfMonth: Number(today.slice(8, 10)),
       timesOfDay: ['11:00'], preReminderMin: 15, postFollowupMin: 15,
-      reminderEnabled: true, isCritical: false, status: 'active', color: '#7C3AED', icon: 'clipboard', rate: 1.0, createdAt: nowIso
+      reminderEnabled: true, isCritical: false, shareWithMentor: true, status: 'active',
+      color: '#7C3AED', icon: 'clipboard', rate: 1.0, createdAt: nowIso
     },
     {
-      id: 'hab_meera_tea', userId: meeraId, goalId: null,
+      id: 'hab_meera_tea', userId: meeraId, goalId: null, anchorHabitId: null,
       title: 'Evening Mindful Herbal Tea', category: 'routine',
       notes: '10-minute pause between patient consultations.',
       encrypted: true, frequency: 'daily', daysOfWeek: [0,1,2,3,4,5,6], dayOfMonth: 1,
       timesOfDay: ['16:30'], preReminderMin: 5, postFollowupMin: 10,
-      reminderEnabled: true, isCritical: false, status: 'active', color: '#6366F1', icon: 'heart', rate: 0.85, createdAt: nowIso
+      reminderEnabled: true, isCritical: false, shareWithMentor: true, status: 'active',
+      color: '#6366F1', icon: 'heart', rate: 0.85, createdAt: nowIso
     },
     {
-      id: 'hab_meera_walk', userId: meeraId, goalId: null,
+      id: 'hab_meera_walk', userId: meeraId, goalId: null, anchorHabitId: null,
       title: 'Sunset Walk — 25 Minutes', category: 'health',
       notes: 'Relax eyes and get gentle movement after clinic hours.',
       encrypted: true, frequency: 'daily', daysOfWeek: [0,1,2,3,4,5,6], dayOfMonth: 1,
       timesOfDay: ['18:30'], preReminderMin: 10, postFollowupMin: 15,
-      reminderEnabled: true, isCritical: false, status: 'active', color: '#059669', icon: 'activity', rate: 0.8, createdAt: nowIso
+      reminderEnabled: true, isCritical: false, shareWithMentor: true, status: 'active',
+      color: '#059669', icon: 'activity', rate: 0.8, createdAt: nowIso
     }
   ];
 
-  // Deterministic 60-day logs
+  const missReasons = ['too_busy', 'forgot', 'forgot', 'unwell', 'out_of_stock', 'too_busy'];
   const logs = [];
   let seed = 421337;
   const rand = () => {
@@ -258,55 +251,35 @@ function makeSeedDb() {
       for (const tm of h.timesOfDay) {
         if (offset === 0) {
           if (h.userId === aaravId && tm <= '08:30') {
-            logs.push({ id: uid('log'), habitId: h.id, userId: h.userId, logDate: d, scheduledTime: tm, status: 'done', source: 'notification', completedAt: `${d}T${tm}:00.000Z` });
+            logs.push({ id: uid('log'), habitId: h.id, userId: h.userId, logDate: d, scheduledTime: tm, status: 'done', missReason: '', source: 'notification', completedAt: `${d}T${tm}:00.000Z` });
           }
           continue;
         }
         const p = Math.min(0.97, (h.rate || 0.8) + boost);
         const r = rand();
         const status = r <= p ? 'done' : r <= p + 0.08 ? 'skipped' : 'not_done';
-        logs.push({ id: uid('log'), habitId: h.id, userId: h.userId, logDate: d, scheduledTime: tm, status, source: r < 0.45 ? 'notification' : 'seed', completedAt: status === 'done' ? `${d}T${tm}:00.000Z` : null });
+        const missReason = status === 'not_done' ? missReasons[Math.floor(rand() * missReasons.length)] : '';
+        logs.push({ id: uid('log'), habitId: h.id, userId: h.userId, logDate: d, scheduledTime: tm, status, missReason, source: r < 0.45 ? 'notification' : 'seed', completedAt: status === 'done' ? `${d}T${tm}:00.000Z` : null });
       }
     }
   }
 
   const mentorLinks = [
     {
-      id: 'ml_aarav_meera',
-      dependent_id: aaravId,
-      mentor_id: meeraId,
-      mentor_email: 'meera@nitya.app',
-      relationship: 'doctor',
-      invite_code: 'NT-AARV-7K2',
-      status: 'approved',
-      report_frequency: 'weekly',
-      share_medicines: 1,
-      share_notes: 0,
-      initiated_by: 'dependent',
-      created_at: addDays(today, -35) + 'T09:00:00.000Z'
+      id: 'ml_aarav_meera', dependent_id: aaravId, mentor_id: meeraId,
+      mentor_email: 'meera@nitya.app', relationship: 'doctor', invite_code: 'NT-AARV-7K2',
+      status: 'approved', report_frequency: 'weekly', share_medicines: 1, share_notes: 0,
+      initiated_by: 'dependent', created_at: addDays(today, -35) + 'T09:00:00.000Z'
     }
   ];
 
-  // Start with NO fake ringing alerts — alerts ring ONLY at their exact scheduled times!
+  // Quiet on start — notifications ring strictly at their exact scheduled times!
   const notifications = [];
 
-  const db = {
-    users,
-    currentUserId: aaravId, // Auto-sign into demo experience? Wait: keep null or auto? Let's let user sign in OR explore immediately
-    habits,
-    goals,
-    logs,
-    mentorLinks,
-    notifications,
-    reports: [],
-    resets: {}
-  };
-
-  // Pre-generate 3 reports
-  const link = mentorLinks[0];
-  db.reports.push(buildReport(db, link, 'daily'));
-  db.reports.push(buildReport(db, link, 'weekly'));
-  db.reports.push(buildReport(db, link, 'monthly'));
+  const db = { users, currentUserId: aaravId, habits, goals, logs, mentorLinks, notifications, reports: [], resets: {} };
+  db.reports.push(buildReport(db, mentorLinks[0], 'daily'));
+  db.reports.push(buildReport(db, mentorLinks[0], 'weekly'));
+  db.reports.push(buildReport(db, mentorLinks[0], 'monthly'));
   return db;
 }
 
@@ -321,9 +294,7 @@ function loadDb() {
 }
 
 function saveDb(db) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
-  } catch {}
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(db)); } catch {}
 }
 
 function publicUser(u) {
@@ -334,6 +305,8 @@ function publicUser(u) {
 
 function computeAnalytics(db, userId, days = 30) {
   const today = todayIso();
+  const user = db.users.find((u) => u.id === userId);
+  const freezeUntil = user?.streakFreezeUntil || null;
   const habits = db.habits.filter((h) => h.userId === userId);
   const logs = db.logs.filter((l) => l.userId === userId);
   const logMap = new Map(logs.map((l) => [`${l.habitId}|${l.logDate}|${l.scheduledTime}`, l]));
@@ -376,17 +349,58 @@ function computeAnalytics(db, userId, days = 30) {
     if (d.scheduled > 0 && d.rate >= 60) {
       running++;
       if (running > bestStreak) bestStreak = running;
-    } else if (d.scheduled > 0 && d.date < today) {
-      running = 0;
-    }
+    } else if (d.scheduled > 0 && d.date < today) running = 0;
   }
   let idx = dailySeries.length - 1;
   if (dailySeries[idx] && dailySeries[idx].rate < 60 && dailySeries[idx].date === today) idx--;
   while (idx >= 0) {
     const d = dailySeries[idx];
-    if (d.scheduled === 0) { idx--; continue; }
+    if (d.scheduled === 0 || (freezeUntil && d.date <= freezeUntil && d.date >= addDays(today, -7))) { idx--; continue; }
     if (d.rate >= 60) { currentStreak++; idx--; } else break;
   }
+
+  const reasonCounts = { too_busy: 0, forgot: 0, unwell: 0, out_of_stock: 0 };
+  const windowStart = addDays(today, -(days - 1));
+  for (const l of logs) {
+    if (l.logDate >= windowStart && l.status === 'not_done' && l.missReason && reasonCounts[l.missReason] !== undefined) {
+      reasonCounts[l.missReason]++;
+    }
+  }
+  const totalReasons = Object.values(reasonCounts).reduce((a, b) => a + b, 0);
+  const missedReasons = Object.entries(reasonCounts).map(([reason, count]) => ({
+    reason, count, pct: totalReasons > 0 ? Math.round((count / totalReasons) * 100) : 0
+  }));
+
+  const rescheduleSuggestions = [];
+  for (const h of habits.filter((x) => x.status === 'active')) {
+    const tm = h.timesOfDay[0] || '08:00';
+    let misses = 0, total = 0;
+    for (let i = -13; i <= 0; i++) {
+      const d = addDays(today, i);
+      if (!isScheduledOn(h, d)) continue;
+      total++;
+      const l = logMap.get(`${h.id}|${d}|${tm}`);
+      if (l?.status === 'not_done' || l?.status === 'snoozed' || l?.status === 'skipped' || (d < today && !l)) misses++;
+    }
+    if (total >= 4 && misses / total >= 0.25) {
+      const [hh, mm] = tm.split(':').map(Number);
+      const nextH = (hh >= 20 ? hh - 1 : hh < 7 ? hh + 1 : hh + 1) % 24;
+      rescheduleSuggestions.push({
+        habitId: h.id, title: h.title, currentTime: tm,
+        suggestedTime: `${String(nextH).padStart(2, '0')}:${String(mm).padStart(2, '0')}`,
+        missRate: Math.round((misses / total) * 100)
+      });
+    }
+  }
+
+  const lowStockMeds = habits
+    .filter((h) => h.category === 'medicine' && h.inventory && h.inventory.remainingCount <= h.inventory.lowStockThreshold)
+    .map((h) => ({
+      habit_id: h.id, habit_title: h.title,
+      remaining_count: h.inventory.remainingCount,
+      low_stock_threshold: h.inventory.lowStockThreshold,
+      unit_label: h.inventory.unitLabel
+    }));
 
   const categoryStats = {};
   for (const c of ['general', 'routine', 'medicine', 'health', 'diet']) {
@@ -405,9 +419,7 @@ function computeAnalytics(db, userId, days = 30) {
       }
     }
   }
-  for (const c of Object.values(categoryStats)) {
-    c.rate = c.scheduled > 0 ? Math.round((c.done / c.scheduled) * 100) : 0;
-  }
+  for (const c of Object.values(categoryStats)) c.rate = c.scheduled > 0 ? Math.round((c.done / c.scheduled) * 100) : 0;
 
   const totalDone = logs.filter((l) => l.status === 'done').length;
   const medIds = new Set(habits.filter((h) => h.category === 'medicine').map((h) => h.id));
@@ -420,9 +432,7 @@ function computeAnalytics(db, userId, days = 30) {
       if (!isScheduledOn(h, d)) continue;
       for (const tm of h.timesOfDay) {
         const log = logMap.get(`${h.id}|${d}|${tm}`);
-        if (log?.status === 'not_done' || (d < today && !log)) {
-          missedMedicines.push({ habitId: h.id, title: h.title, date: d, time: tm });
-        }
+        if (log?.status === 'not_done' || (d < today && !log)) missedMedicines.push({ habitId: h.id, title: h.title, date: d, time: tm });
       }
     }
   }
@@ -447,7 +457,10 @@ function computeAnalytics(db, userId, days = 30) {
     activeHabitsCount: habits.filter((h) => h.status === 'active').length,
     pausedHabitsCount: habits.filter((h) => h.status === 'paused').length,
     heatmap: dailySeries, chartSeries: windowSlice,
-    categories: Object.values(categoryStats), missedMedicines,
+    categories: Object.values(categoryStats),
+    missedMedicines, missedReasons,
+    rescheduleSuggestions: rescheduleSuggestions.slice(0, 3),
+    lowStockMeds, streakFreezeUntil: freezeUntil,
     achievements, newlyUnlocked: [], coaching
   };
 }
@@ -474,8 +487,7 @@ function enrichGoal(db, g) {
     cur = addDays(cur, 1);
   }
   return {
-    ...g,
-    totalDays, elapsedDays, remainingDays: Math.max(0, totalDays - elapsedDays),
+    ...g, totalDays, elapsedDays, remainingDays: Math.max(0, totalDays - elapsedDays),
     timeProgress, scheduledCount, doneCount,
     completionRate: scheduledCount > 0 ? Math.round((doneCount / scheduledCount) * 100) : 0,
     linkedHabits: linked.map((h) => ({ id: h.id, title: h.title, category: h.category, color: h.color }))
@@ -492,6 +504,7 @@ function buildReport(db, link, period = 'weekly') {
   const missedItems = [];
   const logMap = new Map(db.logs.filter((l) => l.userId === link.dependent_id).map((l) => [`${l.habitId}|${l.logDate}|${l.scheduledTime}`, l]));
   for (const h of db.habits.filter((x) => x.userId === link.dependent_id)) {
+    if (h.shareWithMentor === false) continue; // Granular privacy enforced!
     if (h.category === 'medicine' && !link.share_medicines) continue;
     let cur = start;
     while (cur <= today) {
@@ -507,26 +520,16 @@ function buildReport(db, link, period = 'weekly') {
     }
   }
   return {
-    id: uid('rpt'),
-    mentorLinkId: link.id,
-    dependentId: link.dependent_id,
-    mentorId: link.mentor_id,
-    dependentName: dep?.name || 'Dependent',
-    mentorName: men?.name || link.mentor_email,
+    id: uid('rpt'), mentorLinkId: link.id, dependentId: link.dependent_id, mentorId: link.mentor_id,
+    dependentName: dep?.name || 'Dependent', mentorName: men?.name || link.mentor_email,
     period, periodStart: start, periodEnd: today,
-    completionRate: analytics.completionRate,
-    totalScheduled: analytics.windowScheduled,
-    totalDone: analytics.windowDone,
-    totalMissed: analytics.windowMissed,
-    totalSkipped: analytics.windowSkipped,
-    currentStreak: analytics.currentStreak,
-    deliveryStatus: 'sent',
-    createdAt: new Date().toISOString(),
+    completionRate: analytics.completionRate, totalScheduled: analytics.windowScheduled,
+    totalDone: analytics.windowDone, totalMissed: analytics.windowMissed,
+    totalSkipped: analytics.windowSkipped, currentStreak: analytics.currentStreak,
+    deliveryStatus: 'sent', createdAt: new Date().toISOString(),
     summary: {
-      dependentName: dep?.name || 'Dependent',
-      period, periodStart: start, periodEnd: today,
-      completionRate: analytics.completionRate,
-      currentStreak: analytics.currentStreak,
+      dependentName: dep?.name || 'Dependent', period, periodStart: start, periodEnd: today,
+      completionRate: analytics.completionRate, currentStreak: analytics.currentStreak,
       categoryBreakdown: analytics.categories.filter((c) => c.scheduled > 0),
       missedItems: missedItems.slice(0, 12),
       missedMedicinesCount: missedItems.filter((m) => m.category === 'medicine').length,
@@ -537,15 +540,52 @@ function buildReport(db, link, period = 'weekly') {
   };
 }
 
-function upsertLog(db, userId, habitId, logDate, scheduledTime, status, source = 'app') {
+function upsertLog(db, userId, habitId, logDate, scheduledTime, status, source = 'app', missReason = '') {
   const existing = db.logs.find((l) => l.habitId === habitId && l.logDate === logDate && l.scheduledTime === scheduledTime);
+  const prevStatus = existing?.status || null;
   if (existing) {
     existing.status = status;
+    existing.missReason = status === 'not_done' ? missReason : '';
     existing.source = source;
     existing.completedAt = status === 'done' ? new Date().toISOString() : null;
   } else {
-    db.logs.push({ id: uid('log'), habitId, userId, logDate, scheduledTime, status, source, completedAt: status === 'done' ? new Date().toISOString() : null });
+    db.logs.push({
+      id: uid('log'), habitId, userId, logDate, scheduledTime, status,
+      missReason: status === 'not_done' ? missReason : '', source,
+      completedAt: status === 'done' ? new Date().toISOString() : null
+    });
   }
+
+  const h = db.habits.find((x) => x.id === habitId && x.userId === userId);
+  const nowIso = new Date().toISOString();
+
+  // Auto-decrement / restore MedicineInventory & trigger Smart Refill Alert
+  if (h?.inventory && prevStatus !== status) {
+    if (status === 'done' && prevStatus !== 'done') h.inventory.remainingCount = Math.max(0, h.inventory.remainingCount - 1);
+    else if (prevStatus === 'done' && status !== 'done') h.inventory.remainingCount += 1;
+    h.inventory.lowStock = h.inventory.remainingCount <= h.inventory.lowStockThreshold;
+    if (h.inventory.lowStock) {
+      db.notifications.unshift({
+        id: uid('ntf'), user_id: userId, habit_id: habitId, stage: 'refill',
+        title: 'Refill Soon', body: `${h.title} — only ${h.inventory.remainingCount} ${h.inventory.unitLabel} left!`,
+        scheduled_for: nowIso, status: 'delivered', created_at: nowIso
+      });
+    }
+  }
+
+  // Critical Task Escalation to linked approved mentors
+  if (status === 'not_done' && h?.isCritical && h?.shareWithMentor !== false) {
+    const dep = db.users.find((u) => u.id === userId);
+    for (const l of db.mentorLinks.filter((x) => x.dependent_id === userId && x.status === 'approved' && x.mentor_id)) {
+      db.notifications.unshift({
+        id: uid('ntf'), user_id: l.mentor_id, habit_id: habitId, stage: 'escalation',
+        title: 'Critical Task Missed',
+        body: `${dep?.name || 'Dependent'} marked "${h.title}" (${scheduledTime}) Not Done${missReason ? ' (' + missReason.replace('_', ' ') + ')' : ''}.`,
+        scheduled_for: nowIso, status: 'delivered', created_at: nowIso
+      });
+    }
+  }
+
   for (const n of db.notifications) {
     if (n.user_id === userId && n.habit_id === habitId && n.log_date === logDate && n.scheduled_time === scheduledTime && (n.status === 'delivered' || n.status === 'pending')) {
       n.status = 'actioned';
@@ -592,6 +632,9 @@ export async function handleStaticApi(path, options = {}) {
       inviteCode: `NT-${Math.random().toString(36).slice(2, 6).toUpperCase()}-${Math.floor(100 + Math.random() * 899)}`,
       onboardingDone: false, timezone: 'Asia/Kolkata',
       defaultPreReminderMin: 10, defaultPostFollowupMin: 15, pushEnabled: true,
+      quietHoursEnabled: true, quietStart: '22:30', quietEnd: '06:30', criticalBypassQuiet: true,
+      voiceReadAloud: false, streakFreezeUntil: null, streakFreezeReason: '',
+      biometricEnabled: false, biometricCredId: null,
       reportFrequency: 'weekly', shareMedicineDetails: true, shareHealthNotes: false,
       createdAt: new Date().toISOString()
     };
@@ -599,8 +642,7 @@ export async function handleStaticApi(path, options = {}) {
     return { user: publicUser(u), token: 'demo-local-token' };
   }
   if (pathname === '/api/auth/logout' && method === 'POST') {
-    db.currentUserId = null; saveDb(db);
-    return { ok: true };
+    db.currentUserId = null; saveDb(db); return { ok: true };
   }
   if (pathname === '/api/auth/forgot-password' && method === 'POST') {
     const token = 'RST-' + Math.random().toString(36).slice(2, 10).toUpperCase();
@@ -633,9 +675,14 @@ export async function handleStaticApi(path, options = {}) {
         const log = todayLogs.get(`${h.id}|${tm}`);
         schedule.push({
           habitId: h.id, title: h.title, category: h.category, icon: h.icon, color: h.color,
-          isCritical: h.isCritical, notes: h.notes, preReminderMin: h.preReminderMin,
+          isCritical: h.isCritical, shareWithMentor: h.shareWithMentor !== false,
+          anchorHabitId: h.anchorHabitId || null,
+          anchorHabitTitle: h.anchorHabitId ? (myHabits.find((x) => x.id === h.anchorHabitId)?.title || null) : null,
+          inventory: h.inventory || null,
+          notes: h.notes, preReminderMin: h.preReminderMin,
           postFollowupMin: h.postFollowupMin, reminderEnabled: h.reminderEnabled,
-          scheduledTime: tm, logDate: today, status: log?.status || 'pending', source: log?.source || null
+          scheduledTime: tm, logDate: today, status: log?.status || 'pending',
+          missReason: log?.missReason || '', source: log?.source || null
         });
       }
     }
@@ -644,26 +691,47 @@ export async function handleStaticApi(path, options = {}) {
       user: publicUser(user), date: today, schedule, habits: myHabits,
       analytics: computeAnalytics(db, user.id, 30),
       goals: db.goals.filter((g) => g.userId === user.id).slice(0, 3).map((g) => enrichGoal(db, g)),
-      notifications: db.notifications.filter((n) => n.user_id === user.id && (n.status === 'delivered' || n.status === 'pending')),
+      notifications: db.notifications.filter((n) => n.user_id === user.id && n.status === 'delivered'),
       pendingMentorInvites: db.mentorLinks.filter((l) => l.status === 'pending' && (l.mentor_email === user.email || l.dependent_id === user.id)).length
     };
   }
 
-  // Habits CRUD
+  // Habits CRUD + Refill
   if (pathname === '/api/habits' && method === 'GET') return { habits: db.habits.filter((h) => h.userId === user.id) };
   if (pathname === '/api/habits' && method === 'POST') {
     const cat = body.category || 'general';
     const h = {
-      id: uid('hab'), userId: user.id, goalId: body.goalId || null, title: body.title,
+      id: uid('hab'), userId: user.id, goalId: body.goalId || null,
+      anchorHabitId: body.anchorHabitId || null, title: body.title,
       category: cat, notes: body.notes || '', encrypted: true,
       frequency: body.frequency || 'daily', daysOfWeek: body.daysOfWeek || [0,1,2,3,4,5,6],
       dayOfMonth: Number(body.dayOfMonth || 1), timesOfDay: body.timesOfDay?.length ? body.timesOfDay : ['08:00'],
       preReminderMin: Number(body.preReminderMin ?? 10), postFollowupMin: Number(body.postFollowupMin ?? 15),
       reminderEnabled: body.reminderEnabled !== false, isCritical: Boolean(body.isCritical),
+      shareWithMentor: body.shareWithMentor !== false,
       status: 'active', color: body.color || CAT_COLORS[cat], icon: body.icon || 'check',
       createdAt: new Date().toISOString()
     };
-    db.habits.unshift(h); saveDb(db);
+    if (cat === 'medicine') {
+      const rem = Number(body.remainingCount ?? 30);
+      const thr = Number(body.lowStockThreshold ?? 5);
+      h.inventory = { remainingCount: rem, lowStockThreshold: thr, unitLabel: body.unitLabel || 'tablets', lowStock: rem <= thr, lastRefillAt: todayIso() };
+    }
+    db.habits.unshift(h); saveDb(db); return { habit: h };
+  }
+  const refillM = pathname.match(/^\/api\/habits\/([^/]+)\/refill$/);
+  if (refillM && method === 'POST') {
+    const h = db.habits.find((x) => x.id === refillM[1] && x.userId === user.id);
+    if (h) {
+      const add = Number(body.addCount || 30);
+      if (!h.inventory) h.inventory = { remainingCount: add, lowStockThreshold: 5, unitLabel: 'tablets', lowStock: false, lastRefillAt: todayIso() };
+      else {
+        h.inventory.remainingCount += add;
+        h.inventory.lowStock = h.inventory.remainingCount <= h.inventory.lowStockThreshold;
+        h.inventory.lastRefillAt = todayIso();
+      }
+      saveDb(db);
+    }
     return { habit: h };
   }
   const hm = pathname.match(/^\/api\/habits\/([^/]+)$/);
@@ -671,19 +739,21 @@ export async function handleStaticApi(path, options = {}) {
     const idx = db.habits.findIndex((h) => h.id === hm[1] && h.userId === user.id);
     if (idx === -1) { const e = new Error('Habit not found'); e.status = 404; throw e; }
     if (method === 'PATCH') {
-      db.habits[idx] = { ...db.habits[idx], ...body };
-      saveDb(db);
-      return { habit: db.habits[idx] };
+      const h = db.habits[idx];
+      db.habits[idx] = { ...h, ...body };
+      if (db.habits[idx].category === 'medicine' && body.remainingCount !== undefined) {
+        const rem = Number(body.remainingCount);
+        const thr = Number(body.lowStockThreshold ?? h.inventory?.lowStockThreshold ?? 5);
+        db.habits[idx].inventory = { remainingCount: rem, lowStockThreshold: thr, unitLabel: body.unitLabel || h.inventory?.unitLabel || 'tablets', lowStock: rem <= thr, lastRefillAt: todayIso() };
+      }
+      saveDb(db); return { habit: db.habits[idx] };
     }
-    if (method === 'DELETE') {
-      db.habits.splice(idx, 1); saveDb(db);
-      return { ok: true };
-    }
+    if (method === 'DELETE') { db.habits.splice(idx, 1); saveDb(db); return { ok: true }; }
   }
 
   // Logs
   if (pathname === '/api/logs' && method === 'POST') {
-    upsertLog(db, user.id, body.habitId, body.logDate || todayIso(), body.scheduledTime || '08:00', body.status, body.source || 'app');
+    upsertLog(db, user.id, body.habitId, body.logDate || todayIso(), body.scheduledTime || '08:00', body.status, body.source || 'app', body.missReason || '');
     saveDb(db);
     const analytics = computeAnalytics(db, user.id, 30);
     return { ok: true, status: body.status, analytics, newlyUnlocked: [], perfectToday: analytics.today.scheduled > 0 && analytics.today.done === analytics.today.scheduled };
@@ -691,14 +761,38 @@ export async function handleStaticApi(path, options = {}) {
 
   // Analytics
   if (pathname === '/api/analytics') {
-    const days = Number(url.searchParams.get('days') || 30);
-    return { analytics: computeAnalytics(db, user.id, days) };
+    return { analytics: computeAnalytics(db, user.id, Number(url.searchParams.get('days') || 30)) };
+  }
+
+  // Doctor-Ready PDF Report
+  if (pathname === '/api/reports/doctor') {
+    const days = url.searchParams.get('days') === '90' ? 90 : 30;
+    const targetId = url.searchParams.get('userId') || user.id;
+    const patient = db.users.find((u) => u.id === targetId) || user;
+    const analytics = computeAnalytics(db, targetId, Math.min(days, 84));
+    const end = todayIso();
+    const start = addDays(end, -(days - 1));
+    const medicines = db.habits.filter((h) => h.userId === targetId && h.category === 'medicine').map((m) => {
+      const mLogs = db.logs.filter((l) => l.habitId === m.id && l.logDate >= start);
+      const done = mLogs.filter((l) => l.status === 'done').length;
+      return {
+        title: m.title, timesOfDay: m.timesOfDay, frequency: m.frequency, isCritical: m.isCritical,
+        notes: m.notes, inventory: m.inventory || null, loggedCount: mLogs.length, doneCount: done,
+        adherenceRate: mLogs.length > 0 ? Math.round((done / mLogs.length) * 100) : 0
+      };
+    });
+    return {
+      report: {
+        generatedAt: new Date().toISOString(), patientName: patient.name, patientEmail: patient.email,
+        periodDays: days, periodStart: start, periodEnd: end,
+        overallRate: analytics.completionRate, currentStreak: analytics.currentStreak, bestStreak: analytics.bestStreak,
+        categories: analytics.categories, missedReasons: analytics.missedReasons, medicines
+      }
+    };
   }
 
   // Goals
-  if (pathname === '/api/goals' && method === 'GET') {
-    return { goals: db.goals.filter((g) => g.userId === user.id).map((g) => enrichGoal(db, g)) };
-  }
+  if (pathname === '/api/goals' && method === 'GET') return { goals: db.goals.filter((g) => g.userId === user.id).map((g) => enrichGoal(db, g)) };
   if (pathname === '/api/goals' && method === 'POST') {
     const days = body.horizon === '1m' ? 30 : body.horizon === '3m' ? 90 : body.horizon === '6m' ? 180 : Number(body.durationDays || 60);
     const start = todayIso();
@@ -715,8 +809,7 @@ export async function handleStaticApi(path, options = {}) {
         if (h) h.goalId = g.id;
       }
     }
-    saveDb(db);
-    return { goal: enrichGoal(db, g) };
+    saveDb(db); return { goal: enrichGoal(db, g) };
   }
   const gm = pathname.match(/^\/api\/goals\/([^/]+)$/);
   if (gm && method === 'DELETE') {
@@ -725,13 +818,11 @@ export async function handleStaticApi(path, options = {}) {
   }
 
   // Notifications
-  if (pathname === '/api/notifications') {
-    return { notifications: db.notifications.filter((n) => n.user_id === user.id) };
-  }
+  if (pathname === '/api/notifications') return { notifications: db.notifications.filter((n) => n.user_id === user.id) };
   if (pathname === '/api/notifications/simulate' && method === 'POST') {
     const stage = body.stage === 'post' ? 'post' : 'pre';
     const myHabits = db.habits.filter((h) => h.userId === user.id && h.status === 'active');
-    const h = myHabits.find((x) => x.isCritical) || myHabits[0];
+    const h = (body.habitId && myHabits.find((x) => x.id === body.habitId)) || myHabits.find((x) => x.isCritical) || myHabits[0];
     const tm = h?.timesOfDay?.[0] || '08:00';
     const notif = {
       id: uid('ntf'), user_id: user.id, habit_id: h?.id || null, stage,
@@ -742,23 +833,19 @@ export async function handleStaticApi(path, options = {}) {
       scheduled_for: new Date().toISOString(), status: 'delivered',
       log_date: todayIso(), scheduled_time: tm, created_at: new Date().toISOString()
     };
-    db.notifications.unshift(notif); saveDb(db);
-    return { notification: notif };
+    db.notifications.unshift(notif); saveDb(db); return { notification: notif };
   }
   const nm = pathname.match(/^\/api\/notifications\/([^/]+)\/action$/);
   if (nm && method === 'POST') {
     const n = db.notifications.find((x) => x.id === nm[1]);
     if (n) {
       if (body.action === 'snooze') {
-        n.status = 'pending';
-        n.action_taken = 'snooze';
+        n.status = 'pending'; n.action_taken = 'snooze';
         if (n.habit_id) upsertLog(db, user.id, n.habit_id, n.log_date || todayIso(), n.scheduled_time || '08:00', 'snoozed', 'notification');
-      } else if (body.action === 'dismiss') {
-        n.status = 'dismissed';
-      } else {
-        n.status = 'actioned';
-        n.action_taken = body.action;
-        if (n.habit_id) upsertLog(db, user.id, n.habit_id, n.log_date || todayIso(), n.scheduled_time || '08:00', body.action === 'skip' ? 'skipped' : body.action, 'notification');
+      } else if (body.action === 'dismiss') n.status = 'dismissed';
+      else {
+        n.status = 'actioned'; n.action_taken = body.action;
+        if (n.habit_id) upsertLog(db, user.id, n.habit_id, n.log_date || todayIso(), n.scheduled_time || '08:00', body.action === 'skip' ? 'skipped' : body.action, 'notification', body.missReason || '');
       }
       saveDb(db);
     }
@@ -769,7 +856,7 @@ export async function handleStaticApi(path, options = {}) {
     saveDb(db); return { ok: true };
   }
 
-  // Mentors & Reports
+  // Mentors & Two-Way Cheers
   if (pathname === '/api/mentors') {
     const myMentors = db.mentorLinks.filter((l) => l.dependent_id === user.id).map((l) => {
       const m = db.users.find((u) => u.id === l.mentor_id || u.email === l.mentor_email);
@@ -793,8 +880,7 @@ export async function handleStaticApi(path, options = {}) {
       report_frequency: body.reportFrequency || 'weekly', share_medicines: body.shareMedicines ? 1 : 0,
       share_notes: body.shareNotes ? 1 : 0, initiated_by: 'dependent', created_at: new Date().toISOString()
     };
-    db.mentorLinks.push(link); saveDb(db);
-    return { ok: true, id: link.id };
+    db.mentorLinks.push(link); saveDb(db); return { ok: true, id: link.id };
   }
   if (pathname === '/api/mentors/connect-code' && method === 'POST') {
     const dep = db.users.find((u) => u.inviteCode.toUpperCase() === String(body.inviteCode).trim().toUpperCase());
@@ -804,8 +890,7 @@ export async function handleStaticApi(path, options = {}) {
       relationship: body.relationship || 'mentor', invite_code: dep.inviteCode, status: 'pending',
       report_frequency: 'weekly', share_medicines: 1, share_notes: 0, initiated_by: 'mentor', created_at: new Date().toISOString()
     };
-    db.mentorLinks.push(link); saveDb(db);
-    return { ok: true, id: link.id };
+    db.mentorLinks.push(link); saveDb(db); return { ok: true, id: link.id };
   }
   const mlr = pathname.match(/^\/api\/mentors\/([^/]+)\/respond$/);
   if (mlr && method === 'POST') {
@@ -822,8 +907,25 @@ export async function handleStaticApi(path, options = {}) {
     const l = db.mentorLinks.find((x) => x.id === mrp[1]);
     if (!l) { const e = new Error('Link not found'); e.status = 404; throw e; }
     const report = buildReport(db, l, body.period || l.report_frequency);
-    db.reports.unshift(report); saveDb(db);
-    return { report };
+    db.reports.unshift(report); saveDb(db); return { report };
+  }
+  const mch = pathname.match(/^\/api\/mentors\/([^/]+)\/cheer$/);
+  if (mch && method === 'POST') {
+    const l = db.mentorLinks.find((x) => x.id === mch[1]);
+    if (!l) { const e = new Error('Link not found'); e.status = 404; throw e; }
+    const target = db.users.find((u) => u.id === l.dependent_id);
+    const msgs = {
+      en: { great: 'Great job today! Keep shining!', proud: 'So proud of your consistency!', med_check: 'Gentle check-in: Did you take your medicine?' },
+      hi: { great: 'आज बहुत बढ़िया किया! ऐसे ही आगे बढ़ते रहें!', proud: 'आपकी निरंतरता पर गर्व है!', med_check: 'स्नेहपूर्ण याद: क्या आपने अपनी दवा ले ली?' },
+      mr: { great: 'आज खूप छान केले! असेच पुढे जात राहा!', proud: 'तुमच्या सातत्याचा अभिमान आहे!', med_check: 'प्रेमळ आठवण: तुम्ही तुमचे औषध घेतले का?' }
+    };
+    const message = msgs[target?.language || 'en']?.[body.cheerKey] || msgs.en.great;
+    db.notifications.unshift({
+      id: uid('ntf'), user_id: l.dependent_id, stage: 'cheer',
+      title: `Cheer from ${user.name}`, body: message,
+      scheduled_for: new Date().toISOString(), status: 'delivered', created_at: new Date().toISOString()
+    });
+    saveDb(db); return { ok: true, message };
   }
 
   // Settings
@@ -831,13 +933,11 @@ export async function handleStaticApi(path, options = {}) {
     return { user: publicUser(user), sessions: [{ id: 'ses_local', device_label: 'This Browser (Demo Mode)', last_seen_at: new Date().toISOString(), current: true }] };
   }
   if (pathname === '/api/settings' && method === 'PATCH') {
-    Object.assign(user, body); saveDb(db);
-    return { user: publicUser(user) };
+    Object.assign(user, body); saveDb(db); return { user: publicUser(user) };
   }
   if (pathname === '/api/settings/revoke-sessions' && method === 'POST') return { ok: true };
   if (pathname === '/api/settings/account' && method === 'DELETE') {
-    localStorage.removeItem(STORAGE_KEY);
-    return { ok: true };
+    localStorage.removeItem(STORAGE_KEY); return { ok: true };
   }
 
   return { ok: true };
