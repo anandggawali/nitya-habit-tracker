@@ -1,0 +1,4 @@
+- Multi-environment production release configuration (QA / UAT / PROD)
+- Exact-time dual-stage notifications with inline Done / Not Done / Snooze actions
+- Smart medicine refill tracking, mentor cheers, and Doctor-Ready PDF reports
+- Android 15 (API 35) edge-to-edge support

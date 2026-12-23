@@ -1,0 +1,17 @@
+require "tempfile"
+
+package_name("app.nitya.habittracker")
+
+# In CI, PLAY_STORE_SERVICE_ACCOUNT_JSON holds the raw JSON contents (or a path to the file).
+if ENV["PLAY_STORE_SERVICE_ACCOUNT_JSON"] && !ENV["PLAY_STORE_SERVICE_ACCOUNT_JSON"].empty?
+  raw_or_path = ENV["PLAY_STORE_SERVICE_ACCOUNT_JSON"]
+  if File.exist?(raw_or_path)
+    json_key_file(raw_or_path)
+  else
+    tmp = Tempfile.new(["play_store_sa", ".json"])
+    tmp.write(raw_or_path)
+    tmp.flush
+    json_key_file(tmp.path)
+    ObjectSpace.undefine_finalizer(tmp)
+  end
+end

@@ -1,0 +1,45 @@
+default_platform(:android)
+
+platform :android do
+  desc "Run Android Lint and unit tests (QA flavor)"
+  lane :test do
+    sh("cd ../android && if [ -x ./gradlew ]; then ./gradlew lintQaDebug testQaDebugUnitTest --no-daemon; else gradle lintQaDebug testQaDebugUnitTest --no-daemon; fi")
+  end
+
+  desc "Deploy signed UAT .aab to Google Play Internal / Closed Testing"
+  lane :deploy_uat_internal do
+    upload_to_play_store(
+      package_name: "app.nitya.habittracker.uat",
+      track: "internal",
+      release_status: "completed",
+      aab: File.expand_path("../android/app/build/outputs/bundle/uatRelease/app-uat-release.aab", __dir__),
+      skip_upload_metadata: true,
+      skip_upload_images: true,
+      skip_upload_screenshots: true
+    )
+  end
+
+  desc "Deploy signed PROD .aab to Google Play Production with 10% staged rollout"
+  lane :deploy_prod_staged do
+    upload_to_play_store(
+      package_name: "app.nitya.habittracker",
+      track: "production",
+      release_status: "inProgress",
+      rollout: "0.1",
+      aab: File.expand_path("../android/app/build/outputs/bundle/prodRelease/app-prod-release.aab", __dir__),
+      skip_upload_metadata: true,
+      skip_upload_images: true,
+      skip_upload_screenshots: true
+    )
+  end
+
+  desc "Sync trilingual store listings, changelogs, and screenshots without rebuilding"
+  lane :sync_metadata do
+    upload_to_play_store(
+      package_name: "app.nitya.habittracker",
+      metadata_path: File.expand_path("./metadata/android", __dir__),
+      skip_upload_aab: true,
+      skip_upload_apk: true
+    )
+  end
+end

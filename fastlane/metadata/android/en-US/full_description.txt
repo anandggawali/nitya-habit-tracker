@@ -1,0 +1,12 @@
+NityaM is a calm, secure, and multilingual habit, medicine, and health routine companion.
+
+Key Features:
+- Flexible scheduling: Daily, Weekly, Monthly, and Custom Days with habit stacking
+- Exact-time dual-stage reminders (pre-task & post-task follow-up) with Done / Not Done / Snooze shade actions
+- Smart medicine refill inventory tracking and low-stock alerts
+- Mentor & caregiver circle with granular per-habit privacy toggles, critical task escalation, and two-way encouragement
+- Exportable 1-month & 3-month Doctor-Ready PDF adherence reports
+- Insights dashboard with heatmaps, streaks, streak freeze / sick-day mode, and smart rescheduling tips
+- Voice-to-log input and read-aloud reminders
+- Full trilingual support: English, Hindi (हिन्दी), and Marathi (मराठी)
+- 6-digit PIN login and optional biometric app lock

@@ -1,0 +1,294 @@
+name: Gated Android CI/CD (QA -> UAT -> PROD)
+
+on:
+  pull_request:
+    branches: ['develop', 'uat', 'main']
+    paths:
+      - 'android/**'
+      - 'fastlane/**'
+      - '.github/workflows/deploy.yml'
+  push:
+    branches: ['develop', 'uat', 'main']
+    paths:
+      - 'android/**'
+      - 'fastlane/**'
+      - '.github/workflows/deploy.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # =========================================================================
+  # Stage 0: Automated Verification Gate (PRs + pushes to develop/uat/main)
+  # =========================================================================
+  verify:
+    name: Stage 0 — Lint & Unit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17 (temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Gradle with caching
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Run Lint & Unit Tests (QA flavor)
+        working-directory: android
+        run: |
+          if [ -x ./gradlew ]; then
+            ./gradlew lintQaDebug testQaDebugUnitTest --no-daemon
+          else
+            gradle lintQaDebug testQaDebugUnitTest --no-daemon
+          fi
+
+      - name: Upload Lint & Test Reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: verify-reports-${{ github.run_number }}
+          path: |
+            android/app/build/reports/lint-results-*.html
+            android/app/build/reports/tests/testQaDebugUnitTest/
+          if-no-files-found: ignore
+
+  # =========================================================================
+  # Stage 1: QA Deployment (develop branch only)
+  # =========================================================================
+  deploy_qa:
+    name: Stage 1 — Build & Distribute QA
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    environment: qa
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17 (temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Gradle with caching
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Decode QA google-services.json (if configured)
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON_QA }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            echo "$GOOGLE_SERVICES_JSON" | base64 --decode > android/app/src/qa/google-services.json
+          else
+            echo "GOOGLE_SERVICES_JSON_QA not set — skipping Firebase config decode."
+          fi
+
+      - name: Build QA Release APK & AAB
+        working-directory: android
+        env:
+          GITHUB_RUN_NUMBER: ${{ github.run_number }}
+          VERSION_NAME: ${{ vars.VERSION_NAME || '1.0.0' }}
+        run: |
+          if [ -x ./gradlew ]; then
+            ./gradlew assembleQaRelease bundleQaRelease --no-daemon
+          else
+            gradle assembleQaRelease bundleQaRelease --no-daemon
+          fi
+
+      - name: Upload QA Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: nityam-qa-release-${{ github.run_number }}
+          path: |
+            android/app/build/outputs/apk/qa/release/*.apk
+            android/app/build/outputs/bundle/qaRelease/*.aab
+
+      - name: Distribute QA APK via Firebase App Distribution (when secrets configured)
+        env:
+          FIREBASE_APP_ID: ${{ secrets.FIREBASE_APP_ID_QA }}
+          FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
+        run: |
+          if [ -n "$FIREBASE_APP_ID" ] && [ -n "$FIREBASE_TOKEN" ]; then
+            npm install -g firebase-tools
+            firebase appdistribution:distribute android/app/build/outputs/apk/qa/release/app-qa-release.apk \
+              --app "$FIREBASE_APP_ID" \
+              --groups "qa-testers" \
+              --release-notes "QA build #${{ github.run_number }} from develop (${{ github.sha }})" \
+              --token "$FIREBASE_TOKEN"
+          else
+            echo "Firebase App Distribution secrets not configured yet — QA artifact uploaded to GitHub Actions."
+          fi
+
+  # =========================================================================
+  # Stage 2: UAT Deployment (uat branch — pauses for UAT reviewer approval)
+  # =========================================================================
+  deploy_uat:
+    name: Stage 2 — Build Signed UAT AAB & Play Internal
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/uat'
+    runs-on: ubuntu-latest
+    environment: uat
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17 (temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Gradle with caching
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Set up Ruby & Fastlane
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+          bundler-cache: true
+
+      - name: Decode Signing Keystore & UAT Config
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON_UAT }}
+        run: |
+          if [ -n "$SIGNING_KEY" ]; then
+            echo "$SIGNING_KEY" | base64 --decode > android/app/release.jks
+          else
+            echo "::warning::SIGNING_KEY not configured — build will fall back to debug signing."
+          fi
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            echo "$GOOGLE_SERVICES_JSON" | base64 --decode > android/app/src/uat/google-services.json
+          fi
+
+      - name: Build Signed UAT AAB
+        working-directory: android
+        env:
+          GITHUB_RUN_NUMBER: ${{ github.run_number }}
+          VERSION_NAME: ${{ vars.VERSION_NAME || '1.0.0' }}
+          KEYSTORE_FILE: ${{ github.workspace }}/android/app/release.jks
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -x ./gradlew ]; then
+            ./gradlew bundleUatRelease --no-daemon
+          else
+            gradle bundleUatRelease --no-daemon
+          fi
+
+      - name: Upload UAT AAB Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nityam-uat-aab-${{ github.run_number }}
+          path: android/app/build/outputs/bundle/uatRelease/*.aab
+
+      - name: Deploy UAT to Google Play Internal / Closed Testing (via Fastlane)
+        env:
+          PLAY_STORE_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_STORE_SERVICE_ACCOUNT_JSON }}
+        run: |
+          if [ -n "$PLAY_STORE_SERVICE_ACCOUNT_JSON" ]; then
+            bundle exec fastlane deploy_uat_internal
+          else
+            echo "PLAY_STORE_SERVICE_ACCOUNT_JSON not configured yet — signed UAT .aab uploaded as GitHub artifact."
+          fi
+
+      - name: Clean up decoded secrets
+        if: always()
+        run: rm -f android/app/release.jks android/app/src/uat/google-services.json
+
+  # =========================================================================
+  # Stage 3: Production Deployment (main branch — required reviewer + 10% rollout)
+  # =========================================================================
+  deploy_prod:
+    name: Stage 3 — Production Release (10% Staged Rollout)
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17 (temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Gradle with caching
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Set up Ruby & Fastlane
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+          bundler-cache: true
+
+      - name: Decode Production Signing Keystore & Config
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON_PROD }}
+        run: |
+          if [ -n "$SIGNING_KEY" ]; then
+            echo "$SIGNING_KEY" | base64 --decode > android/app/release.jks
+          else
+            echo "::warning::Production SIGNING_KEY not configured yet — skipping Play Store upload."
+          fi
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            echo "$GOOGLE_SERVICES_JSON" | base64 --decode > android/app/src/prod/google-services.json
+          fi
+
+      - name: Build Signed PROD AAB
+        working-directory: android
+        env:
+          GITHUB_RUN_NUMBER: ${{ github.run_number }}
+          VERSION_NAME: ${{ vars.VERSION_NAME || '1.0.0' }}
+          KEYSTORE_FILE: ${{ github.workspace }}/android/app/release.jks
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -x ./gradlew ]; then
+            ./gradlew bundleProdRelease --no-daemon
+          else
+            gradle bundleProdRelease --no-daemon
+          fi
+
+      - name: Upload PROD AAB Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nityam-prod-aab-${{ github.run_number }}
+          path: android/app/build/outputs/bundle/prodRelease/*.aab
+
+      - name: Deploy PROD to Google Play (10% Staged Rollout via Fastlane)
+        env:
+          PLAY_STORE_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_STORE_SERVICE_ACCOUNT_JSON }}
+        run: |
+          if [ -n "$PLAY_STORE_SERVICE_ACCOUNT_JSON" ]; then
+            bundle exec fastlane deploy_prod_staged
+          else
+            echo "PLAY_STORE_SERVICE_ACCOUNT_JSON not configured yet — PROD .aab uploaded as GitHub artifact."
+          fi
+
+      - name: Clean up decoded secrets
+        if: always()
+        run: rm -f android/app/release.jks android/app/src/prod/google-services.json

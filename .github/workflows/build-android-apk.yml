@@ -25,16 +25,16 @@ jobs:
           java-version: '17'
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v3
+        uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.5'
+          gradle-version: '8.9'
 
-      - name: Build Android APK
+      - name: Build Android APK (PROD flavor)
         working-directory: android
-        run: gradle assembleDebug --no-daemon
+        run: gradle assembleProdDebug --no-daemon
 
       - name: Rename APK
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk nitya-habit-tracker.apk
+        run: cp android/app/build/outputs/apk/prod/debug/app-prod-debug.apk nitya-habit-tracker.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
