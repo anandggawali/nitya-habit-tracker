@@ -1,8 +1,8 @@
 name: Deploy Nitya Demo to GitHub Pages
 
 on:
-  push:
-    branches: ['main']
+  # Pages is currently deployed via branch (main -> /docs), so keep this manual-only
+  # to avoid redundant failed runs on push. Re-enable push trigger if switching Pages source to GitHub Actions.
   workflow_dispatch:
 
 permissions:
