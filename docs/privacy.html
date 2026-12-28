@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy Policy — NityaM Habit & Health Companion</title>
+  <style>
+    :root { --bg: #F4F7F6; --card: #FFFFFF; --text: #10201E; --muted: #4E6260; --primary: #0F766E; --border: #E1E8E6; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.65; }
+    .wrap { max-width: 780px; margin: 40px auto; padding: 0 20px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 20px; padding: 34px; box-shadow: 0 4px 16px rgba(16,32,30,0.05); }
+    h1 { margin: 0 0 6px; color: var(--primary); font-size: 28px; }
+    h2 { margin: 26px 0 8px; font-size: 18px; color: var(--text); }
+    p, li { color: var(--muted); font-size: 15px; }
+    ul { padding-left: 20px; }
+    .meta { font-size: 13px; color: var(--muted); margin-bottom: 22px; }
+    a { color: var(--primary); }
+    .back { display: inline-block; margin-top: 24px; font-weight: 700; text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>Privacy Policy — NityaM</h1>
+      <div class="meta">Package: <code>app.nitya.habittracker</code> · Effective Date: December 28, 2026</div>
+
+      <p><strong>NityaM — Calm Habit &amp; Health Companion</strong> ("NityaM", "we", "our") respects your privacy and is designed to keep your personal habits, medicine schedules, and health routines secure and under your control.</p>
+
+      <h2>1. Data We Process</h2>
+      <ul>
+        <li><strong>Account Information:</strong> Name, email address, preferred language (English, Hindi, or Marathi), and a salted <code>scrypt</code> hash of your 6-digit PIN. We never store plain-text PINs.</li>
+        <li><strong>Habits, Routines &amp; Health Logs:</strong> Habit titles, schedules, completion logs, optional missed-reason tags, goals, and medicine refill inventory counts.</li>
+        <li><strong>Private Notes &amp; Dosage Instructions:</strong> Stored encrypted at rest using <strong>AES-256-GCM</strong> (server mode) or strictly in local device storage (offline/demo mode).</li>
+        <li><strong>Mentor / Caregiver Sharing:</strong> Summary adherence reports and critical medicine alerts are shared <em>only</em> with mentors or caregivers you explicitly approve, respecting your per-habit privacy toggle.</li>
+      </ul>
+
+      <h2>2. Permissions Used on Android</h2>
+      <ul>
+        <li><code>POST_NOTIFICATIONS</code> — to deliver exact-time habit and medicine reminders with inline Done / Not Done / Snooze actions.</li>
+        <li><code>SCHEDULE_EXACT_ALARM</code> / <code>USE_EXACT_ALARM</code> &amp; <code>RECEIVE_BOOT_COMPLETED</code> — to ring scheduled reminders reliably even when the app is closed or after a phone reboot.</li>
+        <li><code>RECORD_AUDIO</code> — optional, used strictly when you tap the microphone button for Voice-to-Log habit entry. Audio is not recorded in the background or stored.</li>
+        <li><code>INTERNET</code> / <code>ACCESS_NETWORK_STATE</code> — to load app updates and sync data when online.</li>
+        <li><code>VIBRATE</code> &amp; <code>WAKE_LOCK</code> — to vibrate and wake the device briefly when a scheduled alarm rings.</li>
+      </ul>
+
+      <h2>3. Data Sharing &amp; Third Parties</h2>
+      <p>We do <strong>not</strong> sell, rent, or trade your personal or health data to advertisers or data brokers. Data is transmitted over HTTPS and shared only with mentors/caregivers you explicitly link.</p>
+
+      <h2>4. Data Retention, Export &amp; Account Deletion</h2>
+      <p>You can export all your habits and logs as JSON or permanently delete your account and all associated data directly from <strong>Settings &amp; Privacy</strong> inside the app at any time. To request deletion via email, contact: <a href="mailto:anandggawali2001@gmail.com">anandggawali2001@gmail.com</a>.</p>
+
+      <h2>5. Children &amp; Dependents</h2>
+      <p>Dependents using mentor oversight must have explicit consent from a parent, guardian, or caregiver. Mentors can be revoked at any time with one tap.</p>
+
+      <h2>6. Medical Disclaimer</h2>
+      <p>NityaM is a habit and reminder tool only. It does not provide medical advice, diagnosis, or treatment. Always follow your licensed doctor's instructions.</p>
+
+      <a class="back" href="./">← Back to NityaM App</a>
+    </div>
+  </div>
+</body>
+</html>
