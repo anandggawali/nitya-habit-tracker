@@ -69,7 +69,7 @@ jobs:
   deploy_qa:
     name: Stage 1 — Build & Distribute QA
     needs: verify
-    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/develop'
     runs-on: ubuntu-latest
     environment: qa
     steps:
@@ -139,7 +139,7 @@ jobs:
   deploy_uat:
     name: Stage 2 — Build Signed UAT AAB & Play Internal
     needs: verify
-    if: github.event_name == 'push' && github.ref == 'refs/heads/uat'
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/uat'
     runs-on: ubuntu-latest
     environment: uat
     steps:
@@ -219,7 +219,7 @@ jobs:
   deploy_prod:
     name: Stage 3 — Production Release (10% Staged Rollout)
     needs: verify
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: production
     steps:
