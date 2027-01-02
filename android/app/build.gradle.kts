@@ -21,12 +21,12 @@ val hasReleaseSigning = !keystoreFilePath.isNullOrBlank() &&
 
 android {
     namespace = "dirgha.nityam"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "dirgha.nityam"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = ciRunNumber
         versionName = ciVersionName
 
