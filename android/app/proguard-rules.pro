@@ -1,16 +1,16 @@
 # NityaM / Habit Tracker — R8 & ProGuard Keep Rules
 
 # Preserve our native Android AlarmManager JS bridge methods called from WebView
--keepclassmembers class app.nitya.habittracker.MainActivity$NityaNativeBridge {
+-keepclassmembers class dirgha.nityam.MainActivity$NityaNativeBridge {
     @android.webkit.JavascriptInterface <methods>;
 }
 -keepattributes JavascriptInterface
 -keepattributes *Annotation*
 
 # Preserve BroadcastReceivers declared in AndroidManifest.xml
--keep public class app.nitya.habittracker.AlarmReceiver { *; }
--keep public class app.nitya.habittracker.NotificationActionReceiver { *; }
--keep public class app.nitya.habittracker.BootReceiver { *; }
+-keep public class dirgha.nityam.AlarmReceiver { *; }
+-keep public class dirgha.nityam.NotificationActionReceiver { *; }
+-keep public class dirgha.nityam.BootReceiver { *; }
 
 # Kotlinx Serialization
 -keepattributes *Annotation*, InnerClasses
@@ -21,11 +21,11 @@
 -keepclasseswithmembers class kotlinx.serialization.json.** {
     kotlinx.serialization.KSerializer serializer(...);
 }
--keep,includedescriptorclasses class app.nitya.habittracker.**$$serializer { *; }
--keepclassmembers class app.nitya.habittracker.** {
+-keep,includedescriptorclasses class dirgha.nityam.**$$serializer { *; }
+-keepclassmembers class dirgha.nityam.** {
     *** Companion;
 }
--keepclasseswithmembers class app.nitya.habittracker.** {
+-keepclasseswithmembers class dirgha.nityam.** {
     kotlinx.serialization.KSerializer serializer(...);
 }
 

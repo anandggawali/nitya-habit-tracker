@@ -1,8 +1,8 @@
-# UAT Environment Configuration (`app.nitya.habittracker.uat`)
+# UAT Environment Configuration (`dirgha.nityam.uat`)
 
 Place the **UAT-only** `google-services.json` file in this directory (never commit it to Git — it is ignored by `.gitignore`).
 
-- **Application ID:** `app.nitya.habittracker.uat`
+- **Application ID:** `dirgha.nityam.uat`
 - **App Name:** `Habit Tracker (UAT)`
 - **Firebase Project:** Use a dedicated **UAT Firebase project** (e.g., `nityam-habit-uat`) mirroring Production configuration without sharing live patient data.
 - **API Base URL:** Configure via `API_BASE_URL` in `app/build.gradle.kts`.

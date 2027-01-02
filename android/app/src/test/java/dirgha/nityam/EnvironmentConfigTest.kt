@@ -1,4 +1,4 @@
-package app.nitya.habittracker
+package dirgha.nityam
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -33,7 +33,7 @@ class EnvironmentConfigTest {
             "PROD" -> {
                 assertFalse("PROD must not use .qa suffix", appId.endsWith(".qa"))
                 assertFalse("PROD must not use .uat suffix", appId.endsWith(".uat"))
-                assertEquals("app.nitya.habittracker", appId)
+                assertEquals("dirgha.nityam", appId)
             }
         }
     }

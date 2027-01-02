@@ -1,6 +1,6 @@
 require "tempfile"
 
-package_name("app.nitya.habittracker")
+package_name("dirgha.nityam")
 
 # In CI, PLAY_STORE_SERVICE_ACCOUNT_JSON holds the raw JSON contents (or a path to the file).
 if ENV["PLAY_STORE_SERVICE_ACCOUNT_JSON"] && !ENV["PLAY_STORE_SERVICE_ACCOUNT_JSON"].empty?

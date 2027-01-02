@@ -1,4 +1,4 @@
-package app.nitya.habittracker;
+package dirgha.nityam;
 
 import android.app.NotificationManager;
 import android.app.PendingIntent;

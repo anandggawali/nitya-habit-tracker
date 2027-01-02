@@ -20,11 +20,11 @@ val hasReleaseSigning = !keystoreFilePath.isNullOrBlank() &&
     !signingKeyPassword.isNullOrBlank()
 
 android {
-    namespace = "app.nitya.habittracker"
+    namespace = "dirgha.nityam"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "app.nitya.habittracker"
+        applicationId = "dirgha.nityam"
         minSdk = 26
         targetSdk = 35
         versionCode = ciRunNumber

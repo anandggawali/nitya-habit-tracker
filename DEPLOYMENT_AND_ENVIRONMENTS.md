@@ -8,9 +8,9 @@ This guide covers our gated **QA → UAT → PROD** Android CI/CD pipeline (`.gi
 
 | Flavor | Branch | Package ID (`applicationId`) | Launcher Name | Env Banner | Target Track |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **`qa`** | `develop` | `app.nitya.habittracker.qa` | `Habit Tracker (QA)` | Amber `QA ENVIRONMENT` | Firebase App Distribution / Artifact |
-| **`uat`** | `uat` | `app.nitya.habittracker.uat` | `Habit Tracker (UAT)` | Indigo `UAT ENVIRONMENT` | Google Play **Internal / Closed Testing** |
-| **`prod`** | `main` | `app.nitya.habittracker` | `Habit Tracker` | **Hidden** | Google Play **Production (10% Staged Rollout)** |
+| **`qa`** | `develop` | `dirgha.nityam.qa` | `Habit Tracker (QA)` | Amber `QA ENVIRONMENT` | Firebase App Distribution / Artifact |
+| **`uat`** | `uat` | `dirgha.nityam.uat` | `Habit Tracker (UAT)` | Indigo `UAT ENVIRONMENT` | Google Play **Internal / Closed Testing** |
+| **`prod`** | `main` | `dirgha.nityam` | `Habit Tracker` | **Hidden** | Google Play **Production (10% Staged Rollout)** |
 
 - **Separate Firebase Configs:** Place dedicated `google-services.json` files inside `android/app/src/qa/`, `android/app/src/uat/`, and `android/app/src/prod/` (all strictly gitignored). In CI, encode each file with `base64` and store it in its matching GitHub Environment secret.
 - **API Endpoints:** Update the placeholder `API_BASE_URL` values in `android/app/build.gradle.kts` to point each flavor to its isolated backend.
@@ -55,7 +55,7 @@ Create branches `develop` and `uat` from `main`, then configure **Settings → B
 
 ## 4. One-Time Google Play Console Setup
 
-1. **Create the App** in Google Play Console with package name **`app.nitya.habittracker`** (and optionally a separate internal test listing for `app.nitya.habittracker.uat`).
+1. **Create the App** in Google Play Console with package name **`dirgha.nityam`** (and optionally a separate internal test listing for `dirgha.nityam.uat`).
 2. **Play App Signing:** Opt in to **Google Play App Signing** and generate your local upload keystore once:
    ```bash
    keytool -genkey -v -keystore release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias nityam-upload
